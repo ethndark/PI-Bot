@@ -2,7 +2,7 @@ import {nativeOwners,nativeTargets} from './native-ownership.mjs';
 // Use the same published preload channels as PI's own question cards. A native
 // answer resumes the original suspended tool; it must never start a new task.
 export function createNativeQuestions({getState,getSelection=()=>null,onChange,onError=()=>{},source=globalThis.piDesktop,intervalMs=1500}){
-  const entries=new Map(),inflight=new Set();let closed=false,timer,off;
+  const entries=new Map(),permissions=new Map(),inflight=new Set();let closed=false,timer,off;
   const channels=source?.channels;
   const available=typeof source?.invoke==='function'&&channels?.invoke?.pendingInteractive&&channels?.invoke?.askToolResolve;
   const key=r=>r.sessionId+'\0'+r.requestId;
@@ -18,7 +18,11 @@ export function createNativeQuestions({getState,getSelection=()=>null,onChange,o
     const state=getState(),owners=nativeOwners(state),selected=getSelection();
     const sessions=new Set(nativeTargets(state).map(t=>t.sessionId));
     for(const [id,owner] of owners)if(selected&&(selected.kind==='room'?owner.roomId===selected.id:!owner.roomId&&owner.botId===selected.id))sessions.add(id);
+    // A question or permission prompt can belong to a conversation the user is not looking
+    // at, so every owned session is polled (bounded) instead of only the selected one.
+    for(const id of owners.keys())if(sessions.size<24)sessions.add(id);
     for(const [id,entry] of entries)if(!owners.has(entry.request.sessionId)){entries.delete(id);onChange();}
+    for(const sessionId of [...permissions.keys()])if(!owners.has(sessionId)){permissions.delete(sessionId);onChange();}
     await Promise.allSettled([...sessions].filter(id=>owners.has(id)&&!inflight.has(id)).map(async sessionId=>{
       inflight.add(sessionId);
       const baseline=[...entries].filter(([,e])=>e.request.sessionId===sessionId&&!e.sending).map(([id])=>id);
@@ -30,6 +34,10 @@ export function createNativeQuestions({getState,getSelection=()=>null,onChange,o
         // request arriving during the read must survive an older empty reply.
         for(const id of baseline)if(!ids.has(id)){entries.delete(id);onChange();}
         requests.forEach(receive);
+        const pending=(result?.permissions||[]).filter(p=>p&&p.sessionId===sessionId);
+        const had=permissions.has(sessionId);
+        if(pending.length)permissions.set(sessionId,pending);else permissions.delete(sessionId);
+        if(had!==permissions.has(sessionId))onChange();
       }finally{inflight.delete(sessionId);}
     }));
   }
@@ -64,10 +72,19 @@ export function createNativeQuestions({getState,getSelection=()=>null,onChange,o
       if(closed)return;entry.status=entry.answers.every(a=>a===null)?'dismissed':'answered';onChange();
     }catch(error){entry.answers=previous;onChange();throw error;}finally{entry.sending=false;}
   }
+  function pendingPermissions(){
+    const owners=nativeOwners(getState());
+    return [...permissions].filter(([sessionId])=>owners.has(sessionId)).flatMap(([sessionId,rows])=>rows.map(row=>({
+      sessionId,owner:owners.get(sessionId),
+      toolName:typeof row?.toolName==='string'?row.toolName:'',
+      risk:typeof row?.risk==='string'?row.risk:'',
+      reason:typeof row?.reason==='string'?row.reason:'',
+    })));
+  }
   if(available){
     const channel=channels.event?.agentMessage;
     if(channel&&typeof source.on==='function')off=source.on(channel,envelope=>{if(!closed&&!envelope?.parentToolCallId&&envelope?.event?.type==='asktool_request'&&envelope.event.request?.sessionId===envelope.sessionId)receive(envelope.event.request);});
     timer=setInterval(()=>void sync().catch(onError),intervalMs);
   }
-  return {list,answer,sync,receive,close(){closed=true;clearInterval(timer);off?.();entries.clear();}};
+  return {list,answer,sync,receive,pendingPermissions,close(){closed=true;clearInterval(timer);off?.();entries.clear();permissions.clear();}};
 }

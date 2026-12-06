@@ -8,11 +8,11 @@ const states=new Set(['admitting','accepted','failed','interrupted']);
 function validateRequests(state){
   if(state.messageBotRequests===undefined)return;
   const rows=state.messageBotRequests,keys=new Set();
-  if(!Array.isArray(rows)||rows.length>10000)throw Error('Invalid message bot request ledger');
+  if(!Array.isArray(rows)||rows.length>10000)throw Error('消息派发记录无效。');
   for(const row of rows){
-    if(!row||typeof row!=='object'||typeof row.key!=='string'||!row.key||row.key.length>260||keys.has(row.key)||typeof row.signature!=='string'||!row.signature||row.signature.length>512||!states.has(row.status))throw Error('Invalid message bot request ledger');
-    for(const key of ['jobId','sourceBotId','targetBotId','sourceJobId'])if(row[key]!==undefined&&(typeof row[key]!=='string'||!row[key]||row[key].length>120))throw Error('Invalid message bot request reference');
-    if(row.kind!==undefined&&!['worker','planner'].includes(row.kind))throw Error('Invalid message bot request kind');
+    if(!row||typeof row!=='object'||typeof row.key!=='string'||!row.key||row.key.length>260||keys.has(row.key)||typeof row.signature!=='string'||!row.signature||row.signature.length>512||!states.has(row.status))throw Error('消息派发记录无效。');
+    for(const key of ['jobId','sourceBotId','targetBotId','sourceJobId'])if(row[key]!==undefined&&(typeof row[key]!=='string'||!row[key]||row[key].length>120))throw Error('消息派发记录引用无效。');
+    if(row.kind!==undefined&&!['worker','planner'].includes(row.kind))throw Error('消息派发记录类型无效。');
     keys.add(row.key);
   }
 }
@@ -34,12 +34,12 @@ function delegationStatus(team,owner,requestId){
 }
 async function dispatchMessageBot(team,args,owner,ctx){
   const target=findBot(team,args.to);
-  if(target.id===owner.bot.id)throw Error('Cannot message yourself.');
+  if(target.id===owner.bot.id)throw Error('不能给自己发消息。');
   privacy.assertMessage(owner.bot,target);
-  const content=String(args.message||'').trim();if(!content||content.length>1000000)throw Error('Message must have 1–1000000 characters.');
+  const content=String(args.message||'').trim();if(!content||content.length>1000000)throw Error('消息需要 1–1000000 个字符。');
   if(owner.room&&!owner.room.members.includes(target.id))throw Error('群聊中的任务只能交给本群成员，请先把该 Bot 加入群聊。');
   if(owner.room&&(target.id===owner.room.adminId||target.role==='Administrator'))throw Error('该成员是群聊规划管理员，请在群聊中直接说明需要其汇总的内容。');
-  const requestId=args.request_id;if(typeof requestId!=='string'||! /^[A-Za-z0-9._:-]{1,120}$/.test(requestId))throw Error('request_id must be 1–120 letters, digits, dots, underscores, colons or hyphens.');
+  const requestId=args.request_id;if(typeof requestId!=='string'||! /^[A-Za-z0-9._:-]{1,120}$/.test(requestId))throw Error('request_id 只能由 1–120 个字母、数字、点、下划线、冒号或连字符组成。');
   const replyTo=args.reply_to==='user'?null:owner.bot.id;
   const signature=createHash('sha256').update(JSON.stringify([target.id,content,replyTo,owner.room?.id||null,ctx.sessionId])).digest('hex');
   const key=owner.bot.id+':'+requestId,admissionKey='message_bot:'+key,running=team.messageAdmissions.get(admissionKey);
@@ -54,7 +54,7 @@ async function dispatchMessageBot(team,args,owner,ctx){
   const source=team.state.jobs.findLast(job=>job.sessionId===ctx.sessionId&&(!ctx.turnId||job.turnId===ctx.turnId)&&team.active(job));
   team.handoffs.check(source,target.id);const parent=replyTo?team.handoffs.root(source):null;
   if(team.state.messageBotRequests.length>=10000)throw Error('消息去重记录已达上限，请先备份并升级 PI Bot。');
-  if(team.stopped||ctx.signal?.aborted)throw Error('PI-bot is stopping.');
+  if(team.stopped||ctx.signal?.aborted)throw Error('PI Bot 正在停止。');
   const planner=!owner.room&&target.role==='Administrator'&&target.agentMode!=='agent';
   const record={key,requestId,kind:planner?'planner':'worker',sourceBotId:owner.bot.id,targetBotId:target.id,sourceJobId:source?.id,...(planner?{}:{jobId:randomUUID()}),signature,status:'admitting',at:new Date().toISOString()};
   team.state.messageBotRequests.push(record);
@@ -63,7 +63,7 @@ async function dispatchMessageBot(team,args,owner,ctx){
     const admission=new Promise(resolve=>{release=resolve;});
     try{
       await team.save();await team.admitBotMessage();
-      if(team.stopped||ctx.signal?.aborted)throw Error('PI-bot is stopping.');
+      if(team.stopped||ctx.signal?.aborted)throw Error('PI Bot 正在停止。');
       if(source?.cancelled)throw groupWork.stoppedError();if(owner.room)groupWork.assertCurrent(team,owner.room,ctx.groupEpoch??groupWork.epoch(owner.room));
       const options={...(owner.room?{groupEpoch:ctx.groupEpoch??groupWork.epoch(owner.room),replyGroupEpoch:ctx.groupEpoch??groupWork.epoch(owner.room)}:{}),scheduleId:source?.scheduleId,scheduleRunId:source?.scheduleRunId,id:record.jobId,messageRequestKey:key,attachments:source?.attachments,referencesText:source?.referencesText,fromBotId:owner.bot.id,fromName:owner.bot.name,replyTo,sourceSessionId:ctx.sessionId,replyRoomId:owner.room?.id,...(parent?{parentJobId:parent.id}:{})};
       let result;
@@ -83,7 +83,7 @@ async function dispatchMessageBot(team,args,owner,ctx){
         result={jobId:child.id};
       }
       release(true);
-      return JSON.stringify({accepted:true,...result,activity:team.handoffs.activity(target),note:owner.room?'Work stays in this group. Results return here.':'End your turn after delegating; all child results return automatically before your final result is delivered upstream.'});
+      return JSON.stringify({accepted:true,...result,activity:team.handoffs.activity(target),note:owner.room?'任务留在本群聊，结果会回到这里。':'派发后请结束本回合；所有子任务的结果会在你的最终结果交付前自动返回。'});
     }catch(error){
       record.status='failed';record.error=team.vault?.redact?team.vault.redact(String(error.message||error)).slice(0,500):'派发未完成，请核对队列。';
       await team.save().catch(()=>{});throw error;

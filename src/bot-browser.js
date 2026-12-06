@@ -50,8 +50,8 @@ class BotBrowsers{
     if(['click','type'].includes(action)){
       if(!Number.isInteger(input.node)||input.node<0||input.node>149)throw Error('请先读取页面，再使用返回的元素编号。');
       const selector='[data-pibot-node="'+input.node+'"]';
-      if(action==='type'){if(typeof input.text!=='string'||input.text.length>16000)throw Error('输入内容过长。');await this.evaluate(b,`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||!['INPUT','TEXTAREA'].includes(e.tagName)||e.type==='file'||e.type==='password')throw Error('Use login window for passwords');e.focus();e.select();})()`);await b.cdp.send('Input.insertText',{text:input.text},b.sessionId);}
-      else await this.evaluate(b,`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Element stale');e.click();})()`);
+      if(action==='type'){if(typeof input.text!=='string'||input.text.length>16000)throw Error('输入内容过长。');await this.evaluate(b,`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||!['INPUT','TEXTAREA'].includes(e.tagName)||e.type==='file'||e.type==='password')throw Error('请在登录窗口中输入密码');e.focus();e.select();})()`);await b.cdp.send('Input.insertText',{text:input.text},b.sessionId);}
+      else await this.evaluate(b,`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('元素已失效');e.click();})()`);
       await delay(250);
     }
     if(action==='key'){if(!['Enter','Tab','Escape','ArrowDown','ArrowUp'].includes(input.key))throw Error('不支持的按键。');for(const type of ['keyDown','keyUp'])await b.cdp.send('Input.dispatchKeyEvent',{type,key:input.key,code:input.key,windowsVirtualKeyCode:{Enter:13,Tab:9,Escape:27,ArrowDown:40,ArrowUp:38}[input.key]},b.sessionId);}

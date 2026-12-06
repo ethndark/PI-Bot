@@ -21,6 +21,8 @@ export async function onLoad(pi){
   const dispatch=(action,payload)=>pi.dispatch(action,payload);
   const client=createClient(dispatch);dispose=await mount(root,client,()=>setMode(false),true);
   chrome=attachWindowChrome(root);
+  // Header controls are absolutely positioned, so no resize or body mutation announces them.
+  root.addEventListener('pi-bot:chrome-update',()=>chrome?.update());
   workspace=attachWorkspaceSidebar(root,{prepare:async()=>{const sessionId=dispose.workspaceSession?.();if(!sessionId)throw Error('请先向 Bot 发送一次消息，再打开工作区。');await client('team.session.open',{sessionId});},onError:message=>root.dispatchEvent(new CustomEvent('pi-bot:notice',{detail:message}))});
   setMode(false);
   if(!alive){dispose();return;}

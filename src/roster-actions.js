@@ -1,21 +1,22 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
-const {admit}=require('./work-admission');
 async function createBotFrom(team,creator,input){
   if(input.private!==undefined)throw Error('只有用户可以在 Bot 设置中修改私密状态。');
   const brief=String(input.brief||'').trim();if(brief.length>8000)throw Error('首次背景最多 8000 字符。');
   const models=await team.models();
   const modelKey=input.modelKey||models.find(m=>m.key===creator.modelKey)?.key||models.find(m=>m.isDefault)?.key||models[0]?.key||'';
   const id=randomUUID();try{await team.upsertBot({...input,id:undefined,role:'Worker',modelKey},id);}catch(error){await team.rosterChange(async()=>{team.state.bots=team.state.bots.filter(b=>b.id!==id);await team.save().catch(()=>{});});throw error;}
-  await team.rosterChange(async()=>{const bot=team.bot(id);bot.createdBy=creator.id;bot.kickoff={text:creator.name+' just created you for the user.'+(brief?' Why you exist: '+brief:'')+'\nGreet the user in one short message, then ask in one short question where to start. Write in the user language if known; otherwise Chinese. Follow your own instructions.',fromBotId:creator.id,fromName:creator.name};await team.save();});
-  const bot=team.bot(id);await deliverKickoffs(team,models);return bot;
+  // A new Bot must not start working on its own: saveBot already wrote the greeting card,
+  // so the brief only stays as background for the first real task the user sends.
+  await team.rosterChange(async()=>{const bot=team.bot(id);bot.createdBy=creator.id;if(brief)bot.background=brief;await team.save();});
+  return team.bot(id);
 }
-async function deliverKickoffs(team,models){
-  return team.rosterChange(async()=>{if(team.stopped)return;if(!team.state.bots.some(b=>b.kickoff))return;models??=await team.models();if(!models.length)return;
-  for(const bot of team.state.bots){const kickoff=bot.kickoff;if(!kickoff||bot.role==='Administrator'||bot.modelKey&&!models.some(m=>m.key===bot.modelKey))continue;const source='kickoff-'+bot.id;
-    if(!team.state.jobs.some(j=>j.deliverySourceId===source))await admit(team,{bot,task:kickoff.text,key:'kickoff:'+bot.id,options:{fromBotId:kickoff.fromBotId,fromName:kickoff.fromName,creationGreeting:true,deliverySourceId:source},change:(edit)=>edit.delete(bot,'kickoff')});
-    else {delete bot.kickoff;await team.save();}
-  }
+async function deliverKickoffs(team){
+  // A pending kickoff used to start a model conversation with a Bot nobody had talked to.
+  // Keep its text as background instead, so nothing is lost and no Bot talks on its own.
+  return team.rosterChange(async()=>{if(team.stopped)return;let changed=false;
+    for(const bot of team.state.bots){if(!bot.kickoff)continue;const text=String(bot.kickoff.text||'').trim();if(text&&!bot.background)bot.background=text;delete bot.kickoff;changed=true;}
+    if(changed)await team.save();
   });
 }
 async function createGroupFrom(team,creator,input){

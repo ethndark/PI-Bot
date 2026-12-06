@@ -2,7 +2,7 @@ import {leaveMenu,aboutContent} from './interaction-motion.mjs';
 import {el,icon} from './dom.mjs';
 import {detailUsageLabel} from './usage-label.mjs';
 const folderName=value=>String(value).replace(/[\\/]+$/,'').split(/[\\/]/).pop()||value;
-export function createDetailsPreview({app,body,tabs,getState,getSelection,call,patch,setPermission,openSettings,openNative,openBrowser,openWorkspace,openSkills,openMemory,openSchedules,openUsage,isActive}){
+export function createDetailsPreview({app,body,tabs,getState,getSelection,call,patch,setPermission,openSettings,openNative,openBrowser,openWorkspace,openSkills,openMemory,openSchedules,openSessions,openUsage,isActive}){
   let key='',tab='details',fingerprint='',menu=null,anchor=null,disposed=false;
   let models=null,workspaces=null,catalogPending=false,catalogAt=0;
   const previews=new Map(),pending=new Set();
@@ -62,8 +62,10 @@ export function createDetailsPreview({app,body,tabs,getState,getSelection,call,p
       const row=(name,label,value,action)=>{const b=button('','pi-detail-row pi-library-row',action);b.append(chip(name),el('span',label,'pi-detail-label'),el('span',value,'pi-detail-value'),icon('ChevronRightIcon'));return b;};
       const count=preview?.memoryCount,memory=row('MemoryIcon','它记住了什么',Number.isFinite(count)?count?count+' 条':'还没有':'查看',()=>openMemory(item));
       const skills=row('SkillIcon','技能',item.capabilities?.length?item.capabilities.length+' 项':'无',()=>openSkills(item));
+      const sessionCount=Object.keys(item.sessions||{}).length;
+      const sessions=row('TranscriptIcon','会话与上下文',sessionCount?sessionCount+' 个会话':'还没有会话',()=>openSessions(item));
       let folder;folder=row('FolderIcon','工作文件夹',item.workDir?folderName(item.workDir):'当前 PI 工作区',()=>folderMenu(folder,item));folder.setAttribute('aria-label','选择机器人工作文件夹');folder.setAttribute('aria-haspopup','menu');folder.setAttribute('aria-expanded','false');folder.title=item.workDir||workspaces?.current||'跟随 PI 当前工作区';
-      body.append(section('',memory,skills,folder));return;
+      body.append(section('',memory,skills,sessions,folder));return;
     }
     const model=models?.find(m=>m.key===item.modelKey)||(item.modelKey?null:models?.find(m=>m.isDefault)||models?.[0]);
     let modelButton;modelButton=card(model?.alias||model?.label||String(model?.key||'').split('/').pop()||(item.modelKey?item.modelKey.split('/').at(-1):models===null?'正在读取模型…':'使用 PI 默认模型'),model?.providerName||model?.providerId||'',()=>modelMenu(modelButton,item),'选择机器人模型','模型');body.append(section('',modelButton));

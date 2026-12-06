@@ -104,7 +104,7 @@ export function validateView(view) {
 // normalized view and the trimmed title come back; the title may be empty.
 export function checkShownView(title, sent) {
   let bytes
-  try { bytes = viewBytes(title, sent) } catch { return { error: 'The view is not JSON data.' } }
+  try { bytes = viewBytes(title, sent) } catch { return { error: '该视图不是 JSON 数据。' } }
   if (bytes > VIEW_BYTE_LIMIT) return { error: `The view is ${bytes} bytes; the limit is ${VIEW_BYTE_LIMIT}.` }
   if (title !== undefined && title !== null && typeof title !== 'string') return { error: 'title: expected a string' }
   const named = String(title ?? '').trim()

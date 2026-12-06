@@ -7,7 +7,7 @@ class RendererRequests {
   constructor({now=()=>Date.now(),idleMs=30*60*1000}={}){this.items=new Map();this.now=now;this.idleMs=idleMs;}
   start(args,run){
     const now=this.now();for(const [id,item] of this.items)if(now-item.at>(item.pending?this.idleMs:60000))this.items.delete(id);
-    if(this.items.size>=100)throw Error('Too many pending requests.');
+    if(this.items.size>=100)throw Error('待处理请求过多。');
     const id=randomUUID(),item={at:now,pending:true};this.items.set(id,item);
     Promise.resolve().then(run).then(value=>{
       const json=JSON.stringify(value??null);

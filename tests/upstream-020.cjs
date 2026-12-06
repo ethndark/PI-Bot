@@ -20,23 +20,23 @@ const optionView={type:'options',id:'pick',options:[{label:'方案甲'},{label:'
 const formView={type:'form',id:'details',fields:[{id:'name',label:'项目名称'}]};
 const create=(t,view=optionView)=>createView(t,{title:'请选择',view},{bot:t.bot('worker')},{sessionId:'private-worker'});
 test('group remember defaults to group; private and other group cannot read it',async ctx=>{
-  const t=await fixture(ctx,{memory:true});const out=await t.memory.tools.get('remember').execute({text:'项目甲固定使用紫杉目录。'},{agent:{id:'native-A'}});assert.match(out,/Saved to the group memory/);
+  const t=await fixture(ctx,{memory:true});const out=await t.memory.tools.get('remember').execute({text:'项目甲固定使用紫杉目录。'},{agent:{id:'native-A'}});assert.match(out,/已保存到群聊记忆/);
   const view=await t.memory.endpoint('memory-view',{roomId:'roomA'});assert.equal(view.entries[0].scope,'group');assert.match(view.entries[0].text,/紫杉/);
   assert.equal((await t.memory.view('worker')).entries.length,0);assert.equal((await t.memory.endpoint('memory-view',{roomId:'roomB'})).entries.length,0);
   assert(!t.memory.section(t.bot('worker'),'private-worker').includes('紫杉'));assert(!t.memory.section(t.bot('worker'),'native-B').includes('紫杉'));assert(t.memory.section(t.bot('worker'),'native-A').includes('紫杉'));
   assert.equal((await fs.readFile(path.join(t.data,'memory/groups/roomA/MEMORY.md'),'utf8')).includes('紫杉'),true);
   const recall=t.memory.tools.get('recall'),groupIndex=await recall.execute({query:'紫杉'},{agent:{id:'native-A'}}),groupRef=/\[(mem-[\w-]+)\]/.exec(groupIndex)?.[1];assert(groupRef);
-  assert.match(await recall.execute({ref:groupRef},{agent:{id:'native-B'}}),/no longer available/);
+  assert.match(await recall.execute({ref:groupRef},{agent:{id:'native-B'}}),/已失效/);
 });
 test('recall returns a compact dated index and a ref reads only its full entry',async ctx=>{
   const t=await fixture(ctx,{memory:true}),remember=t.memory.tools.get('remember'),recall=t.memory.tools.get('recall'),exec={agent:{id:'private-worker'}};
   await remember.execute({text:'用户偏好详细的阶段性报告，并要求每一阶段附上验证证据。'},{agent:exec.agent});
   const index=await recall.execute({query:'阶段性 报告'},{agent:exec.agent}),ref=/\[(mem-[\w-]+)\]/.exec(index)?.[1];
   assert(ref);assert.match(index,/MEMORY\.md/);assert.match(index,/\d{4}-\d{2}-\d{2}/);assert(!index.includes('source:'));
-  assert.match(await recall.execute({},{agent:exec.agent}),/Memory index .*call recall with a ref/);
+  assert.match(await recall.execute({},{agent:exec.agent}),/记忆索引/);
   const detail=await recall.execute({ref},{agent:exec.agent});assert.match(detail,/验证证据/);assert.match(detail,/source:/);
   await t.memory.tools.get('forget').execute({entry:'用户偏好详细的阶段性报告'},{agent:exec.agent});
-  assert.match(await recall.execute({ref},{agent:exec.agent}),/no longer available/);
+  assert.match(await recall.execute({ref},{agent:exec.agent}),/已失效/);
 });
 test('history keyword search returns bounded neighboring rows and marks the match',()=>{
   const {pageLines}=require('../src/coordination'),rows=Array.from({length:30},(_,i)=>({id:String(i),text:i===12?'预算核对目标':'普通对话 '+i}));
@@ -54,7 +54,7 @@ test('group without an admin still has a member keeper and accepts panel entries
 test('removed member cannot recall or write the previous group memory',async ctx=>{
   const t=await fixture(ctx,{memory:true});await t.memory.add({roomId:'roomA',text:'项目甲内部称呼为远山。'});t.state.rooms[0].members=['admin'];
   const recalled=await t.memory.tools.get('recall').execute({scope:'group',query:'远山'},{agent:{id:'native-A'}});assert(!recalled.includes('项目甲内部称呼'));
-  const wrote=await t.memory.tools.get('remember').execute({text:'不应保存的成员记录。'},{agent:{id:'native-A'}});assert(!/^Saved to/.test(wrote));assert.equal(t.memory.section(t.bot('worker'),'native-A'),'');
+  const wrote=await t.memory.tools.get('remember').execute({text:'不应保存的成员记录。'},{agent:{id:'native-A'}});assert(!/^已保存到/.test(wrote));assert.equal(t.memory.section(t.bot('worker'),'native-A'),'');
 });
 test('automatic group review writes group only and runs with group model accounting',async ctx=>{
   const t=await fixture(ctx,{memory:true,review:true});t.modelReply=JSON.stringify({changes:[{op:'add',text:'项目甲的验收要求为中文报告。',team:true,evidence:'以后本群的验收都使用中文报告。'}]});
@@ -67,7 +67,7 @@ test('group panel ask uses group keeper and can update only that group',async ct
 });
 test('group deletion archives memory after durable deletion without slowing response',async ctx=>{
   const t=await fixture(ctx,{memory:true});await t.memory.add({roomId:'roomA',text:'项目甲需要保留归档。'});await t.deleteRoom('roomA',true);await Promise.allSettled([...t.background]);
-  const files=await fs.readdir(path.join(t.data,'memory/archive'));assert(files.some(name=>name.startsWith('group-roomA-')));assert(!t.state.rooms.some(room=>room.id==='roomA'));await assert.rejects(()=>t.memory.endpoint('memory-view',{roomId:'roomA'}),/Unknown group/);
+  const files=await fs.readdir(path.join(t.data,'memory/archive'));assert(files.some(name=>name.startsWith('group-roomA-')));assert(!t.state.rooms.some(room=>room.id==='roomA'));await assert.rejects(()=>t.memory.endpoint('memory-view',{roomId:'roomA'}),/找不到这个群聊/);
 });
 test('failed group deletion preserves group memory and roster',async ctx=>{
   const t=await fixture(ctx,{memory:true});await t.memory.add({roomId:'roomA',text:'项目甲不能被错误删除。'});const save=t.save;t.save=async()=>{throw Error('DISK_FAILURE');};await assert.rejects(()=>t.deleteRoom('roomA',true),/DISK_FAILURE/);t.save=save;assert.equal((await t.memory.endpoint('memory-view',{roomId:'roomA'})).entries.length,1);
@@ -110,7 +110,7 @@ test('malformed card backups and answers are refused',async ctx=>{
   const t=await fixture(ctx);await create(t);for(const patch of [{status:'bogus'},{botId:'deleted'},{view:{type:'script'}},{roomId:'roomA'},{status:'answered',action:'pick',values:{selected:['bad']}}])assert.throws(()=>validateRecords([{...t.state.views[0],...patch}],t.state.bots));assert.throws(()=>checkedAnswer(formView,'details',{fields:{unknown:'value'}}));assert.throws(()=>checkedAnswer(optionView,'pick',{selected:['方案甲','方案乙']}));
 });
 test('show_view is registered only for PI-owned private sessions',async ctx=>{
-  const t=await fixture(ctx),tools=new Map();t.pi.agent={registerTool:async tool=>tools.set(tool.name,tool),unregisterTool:async()=>{}};const installed=await installTools(t);ctx.after(()=>installed.close());const tool=tools.get('show_view');assert(tool);await assert.rejects(()=>tool.execute({title:'x',view:optionView},{sessionId:'foreign'}),/PI-bot sessions only/);await assert.rejects(()=>tool.execute({title:'x',view:optionView},{sessionId:'native-A'}),/仅用于 Bot 私聊/);await tool.execute({title:'x',view:optionView},{sessionId:'private-worker'});assert.equal(t.state.views.length,1);
+  const t=await fixture(ctx),tools=new Map();t.pi.agent={registerTool:async tool=>tools.set(tool.name,tool),unregisterTool:async()=>{}};const installed=await installTools(t);ctx.after(()=>installed.close());const tool=tools.get('show_view');assert(tool);await assert.rejects(()=>tool.execute({title:'x',view:optionView},{sessionId:'foreign'}),/只属于 PI Bot 会话/);await assert.rejects(()=>tool.execute({title:'x',view:optionView},{sessionId:'native-A'}),/仅用于 Bot 私聊/);await tool.execute({title:'x',view:optionView},{sessionId:'private-worker'});assert.equal(t.state.views.length,1);
 });
 test('message times hide invalid dates; durations use actual measurements only',async()=>{
   const {messageTime,replyDuration}=await import(pathToFileURL(path.resolve(__dirname,'../renderer/message-time.mjs')).href);assert.equal(messageTime('bad'),null);assert.equal(messageTime(undefined),null);assert.equal(messageTime('2026-10-21T03:04:00Z').iso,'2026-10-21T03:04:00.000Z');assert.equal(replyDuration(undefined),'');assert.equal(replyDuration(-1),'');assert.equal(replyDuration(0),'<1 秒');assert.equal(replyDuration(68000),'1 分 8 秒');

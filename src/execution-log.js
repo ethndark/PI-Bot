@@ -4,14 +4,14 @@ const MAX_EVENTS=512;
 const fields=new Set(['seq','at','entity','id','status','botId','roomId','taskId','fromBotId']);
 function validateLog(log){
   if(log===undefined)return;
-  if(!log||log.version!==1||!Number.isSafeInteger(log.sequence)||log.sequence<0||!Array.isArray(log.events)||log.events.length>MAX_EVENTS)throw Error('Invalid execution log');
+  if(!log||log.version!==1||!Number.isSafeInteger(log.sequence)||log.sequence<0||!Array.isArray(log.events)||log.events.length>MAX_EVENTS)throw Error('执行记录无效。');
   let previous=0;
   for(const event of log.events){
-    if(!event||Object.keys(event).some(key=>!fields.has(key))||!['job','message'].includes(event.entity)||!Number.isSafeInteger(event.seq)||event.seq<=previous||event.seq>log.sequence||typeof event.at!=='string'||!Number.isFinite(Date.parse(event.at))||typeof event.id!=='string'||!event.id||event.id.length>260||typeof event.status!=='string'||event.status.length>80)throw Error('Invalid execution event');
-    for(const key of ['botId','roomId','taskId','fromBotId'])if(event[key]!==undefined&&(typeof event[key]!=='string'||event[key].length>120))throw Error('Invalid execution event reference');
+    if(!event||Object.keys(event).some(key=>!fields.has(key))||!['job','message'].includes(event.entity)||!Number.isSafeInteger(event.seq)||event.seq<=previous||event.seq>log.sequence||typeof event.at!=='string'||!Number.isFinite(Date.parse(event.at))||typeof event.id!=='string'||!event.id||event.id.length>260||typeof event.status!=='string'||event.status.length>80)throw Error('执行事件无效。');
+    for(const key of ['botId','roomId','taskId','fromBotId'])if(event[key]!==undefined&&(typeof event[key]!=='string'||event[key].length>120))throw Error('执行事件引用无效。');
     previous=event.seq;
   }
-  if(log.events.length&&previous!==log.sequence)throw Error('Incomplete execution log');
+  if(log.events.length&&previous!==log.sequence)throw Error('执行记录不完整。');
 }
 function tracked(state){
   const rows=new Map();

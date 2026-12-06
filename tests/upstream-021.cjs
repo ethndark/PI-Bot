@@ -14,7 +14,7 @@ async function fixture(ctx){
 const source=(t,text,options={})=>{const job={id:'source-'+t.state.jobs.length,botId:'a',result:text,status:'completed',...options};t.state.jobs.push(job);return job;};
 test('unreadable memory blocks writes and prompt reads recover without freezing empty snapshots',async ctx=>{
   const t=await fixture(ctx),file=path.join(t.data,'memory/bots/a/MEMORY.md');await fs.mkdir(file,{recursive:true});t.memory=await createMemoryAdapter(t,{review:false});
-  const result=await t.memory.tools.get('remember').execute({text:'不能覆盖旧文件。'},{agent:{id:'native-a'}});assert.match(result,/无法读取|could not be read/);assert((await fs.stat(file)).isDirectory());assert.match(t.memory.section(t.bot('a'),'native-a'),/could not be read/);
+  const result=await t.memory.tools.get('remember').execute({text:'不能覆盖旧文件。'},{agent:{id:'native-a'}});assert.match(result,/无法读取|could not be read/);assert((await fs.stat(file)).isDirectory());assert.match(t.memory.section(t.bot('a'),'native-a'),/无法读取/);
   await fs.rmdir(file);await fs.writeFile(file,'# Memory\n- 文件恢复后仍能读取。\n');assert.match(t.memory.section(t.bot('a'),'native-a'),/文件恢复后/);assert.equal((await t.memory.view('a')).entries.length,1);
 });
 test('unreadable memory directory is not treated as an empty topic list',async ctx=>{

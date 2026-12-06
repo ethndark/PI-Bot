@@ -1,6 +1,6 @@
 {
   "name": "pi-bot-desktop",
-  "version": "0.3.110",
+  "version": "0.3.111",
   "private": true,
   "description": "DS Bot adaptation for PI Desktop: persistent bots, group collaboration, memory and skills.",
   "license": "Apache-2.0",
@@ -18,7 +18,7 @@
   },
   "scripts": {
     "check": "node scripts/check.cjs",
-    "test": "node --test tests/sidebar-sections.cjs tests/chat-feedback.cjs tests/regression.cjs tests/voice-regression.cjs tests/capability-regression.cjs tests/preferences-regression.cjs tests/project-metadata.cjs tests/updates.cjs tests/vault-transfer.cjs tests/identity-migration.cjs tests/activation.cjs tests/upstream-020.cjs tests/attachments.cjs tests/attachment-limits.cjs tests/upstream-021.cjs tests/execution-engine.cjs tests/upstream-024.cjs tests/privacy.cjs tests/office.cjs tests/work-reliability.cjs tests/work-upgrade.cjs tests/apps.cjs tests/native-sync.cjs tests/apps-startup.cjs",
+    "test": "node --test tests/sidebar-sections.cjs tests/chat-feedback.cjs tests/regression.cjs tests/voice-regression.cjs tests/capability-regression.cjs tests/preferences-regression.cjs tests/project-metadata.cjs tests/updates.cjs tests/vault-transfer.cjs tests/identity-migration.cjs tests/activation.cjs tests/upstream-020.cjs tests/attachments.cjs tests/attachment-limits.cjs tests/upstream-021.cjs tests/execution-engine.cjs tests/upstream-024.cjs tests/privacy.cjs tests/office.cjs tests/work-reliability.cjs tests/work-upgrade.cjs tests/apps.cjs tests/native-sync.cjs tests/apps-startup.cjs tests/session-messages.cjs tests/observation-status.cjs tests/mode-rules.cjs tests/bot-creation.cjs tests/bot-modes.cjs tests/context-budget.cjs tests/session-policy.cjs tests/header-actions.cjs tests/plan-actions.cjs tests/member-results.cjs",
     "test:apps-ui": "node tests/apps-ui.cjs",
     "test:chat-feedback-ui": "node tests/chat-feedback-ui.cjs",
     "test:frame-ui": "node tests/frame-regression-ui.cjs",

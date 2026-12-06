@@ -132,7 +132,8 @@ class Schedules{
       // Admission receipt and stable ID must be durable before any prompt.
       await this.team.commitEdit(edit);
       try{
-        const content='[自动化任务：'+task.title+']\n'+task.prompt,options={workspace:task.workspace,scheduleId:task.id,scheduleRunId:run.id};
+        // A scheduled run is the one case that needs a clock, and it knows its own fire time.
+        const content='[自动化任务：'+task.title+'，触发时间：'+new Date(now).toLocaleString()+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')]\n'+task.prompt,options={workspace:task.workspace,scheduleId:task.id,scheduleRunId:run.id};
         if(task.targetKind==='room')await this.team.sendGroup(task.targetId,content,options);else await this.team.privateChat(task.targetId,content,options);
         run.dispatched=true;run.status='running';task.status='scheduled';delete task.error;
         task.nextAt=nextTime(task.when,Math.max(now,scheduledAt));if(!task.nextAt){task.enabled=false;task.status='completed';}

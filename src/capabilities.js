@@ -59,7 +59,7 @@ class Capabilities{
   }
   section(bot){
     const selected=expand(bot.capabilities||[],this.library);if(!selected.length)return '';
-    const sections=selected.map(item=>item.kind==='skill'?(item.bundle?'Imported Skill '+item.name+' ('+item.description+'). Read its full instructions before using it with read_bot_skill or the native file tool. SKILL.md: '+path.join(this.team.data,'skills',item.bundle.id,'SKILL.md')+'\nResources: '+item.bundle.files.slice(0,60).map(f=>f.path).join(', ')+'\nSummary:\n'+item.content.slice(0,1800):'Skill '+item.name+' ('+item.description+'):\n'+item.content):'Requested native MCP capability: '+item.name+' (server '+item.serverId+'). Native PI configuration remains authoritative.');
+    const sections=selected.map(item=>item.kind==='skill'?(item.bundle?'已导入的 Skill '+item.name+'（'+item.description+'）。使用前请先用 read_bot_skill 或原生文件工具读取它的完整指令。SKILL.md：'+path.join(this.team.data,'skills',item.bundle.id,'SKILL.md')+'\n资源：'+item.bundle.files.slice(0,60).map(f=>f.path).join(', ')+'\n摘要：\n'+item.content.slice(0,1800):'Skill '+item.name+'（'+item.description+'）：\n'+item.content):'请求的原生 MCP 能力：'+item.name+'（服务器 '+item.serverId+'）。以 PI 原生配置为准。');
     const text=sections.join('\n\n');if(text.length>48000)throw new Error('已分配的 Skill 指令总量超过 48000 字符，请减少能力。');return 'User-configured Bot capabilities:\n'+text;
   }
 }

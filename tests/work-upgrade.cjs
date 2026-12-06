@@ -57,8 +57,13 @@ test('uncertain native admission is not sent a second time as a format correctio
   const t=await fixture(ctx);let calls=0;t.nativePlan=async()=>{calls++;throw Error('submission uncertain');};await assert.rejects(()=>t.coordinate(t.room('room'),'检查'),/uncertain/);assert.equal(calls,1);
 });
 test('unchanged active and idle polls do not serialize/save team state; changed stream remains visible',async ctx=>{
-  const t=await fixture(ctx);t.state.jobs=[{id:'j',botId:'a',task:'t',sessionId:'s',turnId:'turn',status:'running',currentTool:'',currentToolStatus:'',activityPhase:'',progress:'第一段',toolCalls:0}];let writes=0;t.save=async()=>writes++;t.reconcile=async()=>{};t.lastUsageBackfill=Date.now();t.invoke=async()=>({status:{isRunning:true,currentTurnId:'turn'}});let text='第一段';t.inspectOnce=async()=>({text,tools:[],replies:[]});
-  for(let i=0;i<10;i++)await t.poll();assert.equal(writes,0);text+=' 第二段';await t.poll();assert.equal(writes,1);assert.equal(t.state.jobs[0].progress,text);t.state.jobs=[];for(let i=0;i<10;i++)await t.poll();assert.equal(writes,1);
+  const t=await fixture(ctx);t.state.jobs=[{id:'j',botId:'a',task:'t',sessionId:'s',turnId:'turn',status:'running',currentTool:'',currentToolStatus:'',activityPhase:'',progress:'第一段',toolCalls:0}];let writes=0;t.save=async()=>writes++;t.reconcile=async()=>{};t.lastUsageBackfill=Date.now();t.invoke=async()=>({status:{isRunning:true,currentTurnId:'turn'}});let text='第一段',reads=0;t.inspectOnce=async()=>{reads++;return {text,tools:[],replies:[]};};
+  // Progress needs the transcript, so it is read on the first poll and then throttled to
+  // progressMs; the cheap status call still decides the state on every poll.
+  for(let i=0;i<10;i++)await t.poll();assert.equal(writes,0);assert.equal(reads,1);
+  text+=' 第二段';await t.poll();assert.equal(writes,0);assert.equal(reads,1);
+  t.progressReads.clear();await t.poll();assert.equal(writes,1);assert.equal(reads,2);assert.equal(t.state.jobs[0].progress,text);
+  t.state.jobs=[];for(let i=0;i<10;i++)await t.poll();assert.equal(writes,1);
 });
 test('idle maintenance does not save merely because a minute passed without usage to backfill',async ctx=>{const t=await fixture(ctx);let count=0;t.save=async()=>count++;t.reconcile=async()=>{};await t.poll();await Promise.all([...t.background]);assert.equal(count,0);});
 test('poll timers use a slow idle cadence and immediately switch back for active jobs',async ctx=>{const t=await fixture(ctx);t.pollLoopEnabled=true;t.wakePoll();assert.equal(t.timer._idleTimeout,5000);t.state.jobs.push({status:'running'});t.wakePoll();assert.equal(t.timer._idleTimeout,500);t.stopped=true;clearTimeout(t.timer);});

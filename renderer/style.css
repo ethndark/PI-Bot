@@ -358,6 +358,21 @@ button.bt-token>.bt-mark{flex:none}
 .pi-voice-pane .bt-voice-stage:is([data-phase=starting],[data-phase=listening]) .bt-voice-ring-2{animation:pi-voice-glow 2.8s ease-in-out infinite}@keyframes pi-voice-glow{0%,100%{opacity:.45;box-shadow:inset 0 0 0 1px var(--bt-line-2),0 0 0 0 transparent}50%{opacity:.85;box-shadow:inset 0 0 0 1px var(--bt-line-2),0 0 16px 2px color-mix(in srgb,var(--bt-accent) 10%,transparent)}}
 
 .pi-header-actions{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:center;gap:6px}.pi-header-actions:empty{display:none}.conversation-header:has(.pi-workspace-toggle:not([hidden]))>.bt-head{padding-inline:84px}.pi-header-actions>.bt-round{flex:none;min-width:28px;padding:0}.pi-workspace-toggle{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--bt-ink-2)}.pi-workspace-toggle:hover{background:var(--bt-hover);color:var(--bt-ink)}.pi-workspace-toggle svg{width:16px;height:16px;stroke-width:1.25}
+/* Always-on conversation tools: the context readout and one overflow menu. */
+.pi-header-actions>.pi-context-pill{display:inline-flex;align-items:center;gap:6px;width:auto;min-width:0;height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--bt-ink-2);font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer}
+.pi-context-pill:hover,.pi-context-pill[aria-expanded=true]{background:var(--bt-hover);color:var(--bt-ink)}
+.pi-context-pill svg,.pi-header-more svg{width:16px;height:16px;stroke-width:1.25}
+.pi-context-pill-text{font-variant-numeric:tabular-nums}
+.pi-header-actions>.pi-header-more{width:28px;height:28px;border:0;background:transparent;color:var(--bt-ink-2)}
+.pi-header-more:hover{background:var(--bt-hover);color:var(--bt-ink)}
+.pi-bot-app>.pi-context-panel{display:grid;gap:10px;box-sizing:border-box;padding:12px;overflow:auto;background:var(--bt-card);border:1px solid var(--bt-line-2);border-radius:14px;box-shadow:0 12px 40px #0002}
+.pi-bot-app>.pi-context-panel .pi-context-session{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--bt-line)}
+.pi-bot-app>.pi-context-panel .pi-context-session:last-of-type{padding-bottom:0;border-bottom:0}
+.pi-bot-app>.pi-context-panel h4{margin:0;font-size:12px;font-weight:500;color:var(--bt-ink-2)}
+.pi-bot-app>.pi-context-panel .pi-context-readout{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--bt-ink)}
+.pi-bot-app>.pi-context-panel .pi-context-note{margin:0;font-size:11px;line-height:1.6;color:var(--bt-ink-2)}
+.pi-bot-app>.pi-context-panel .pi-context-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.pi-bot-app>.pi-context-panel .pi-context-all{justify-self:start}
 
 .pi-bot-app[data-native-workspace] .conversation[data-details-open]>:is(.conversation-header,.chat,.composer-wrap){margin-right:0}
 /* Dictation stays in the conversation, centered just above the composer. */

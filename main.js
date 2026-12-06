@@ -17,7 +17,7 @@ const syncState=require('./src/state-sync').createStateSync();
 async function onLoad(){
   activation=createActivation(async signal=>{
     const data=await pi.plugin.getDataPath();await migrateIdentity(pi,data,{signal});signal.throwIfAborted();
-    const loaded=new Team(pi,{identityReady:true});
+    const loaded=new Team(pi,{identityReady:true,modesDir:require('./src/bot-modes').defaultModesDir()});
     try{await loaded.load();return {team:loaded,microphone:new (process.platform==='win32'?WindowsMicrophone:Microphone)(pi,loaded.integrations)};}
     catch(error){await loaded.close({checkpoint:false}).catch(()=>{});throw error;}
   },async active=>{await active.microphone.close();await active.team.close();});
@@ -89,6 +89,9 @@ async function onPanelInvoke(channel,input={}){
     }
     case 'team.attachment.upload': return team.integrations.files.operation(input);
     case 'team.plugins': return team.invoke('plugin/list');
+    case 'team.mode.check': return team.modeCheck();
+    case 'team.session.status': return team.sessionView(input.kind==='room'?'room':'bot',input.id);
+    case 'team.session.act': return team.sessionAction(input.kind==='room'?'room':'bot',input.id,input);
     case 'team.github': return team.integrations.github.operation(input);
     case 'team.apps': return team.integrations.apps.operation(input);
     case 'team.connectors': return team.connectors();
@@ -131,7 +134,7 @@ function onRendererCall(method,args={}){
   if(method==='mode.request'){const open=openRequested;openRequested=false;return {open};}
   if(method==='request.start'){
     if(args.channel==='team.bootstrap')return beginRequest(args);
-    if(!['team.updates','team.sidebar.sections','team.apps','team.template','team.fileWaits','team.startup','team.microphone','team.file.open','team.attachment.upload','team.plugins','team.github','team.bot.main','team.skill.import','team.extensions','team.browser','team.speech','team.mcp.login','team.secret.transfer','team.attachment.preview','team.mcp.save','team.mcp.delete','team.mcp.tools','team.secrets','team.secret.set','team.secret.get','team.secret.delete','team.secret.export','team.secret.import','team.recovery','team.attention','team.bot.preview','team.bot.permission','team.theme','team.backup','team.bot.patch','team.room.patch','team.bot.appearance','team.avatar.library','team.bootstrap','team.state','team.models','team.workspaces','team.appearance','team.bot.save','team.memory.view','team.memory.add','team.memory.forget','team.memory.ask','team.room.save','team.group.send','team.group.stop','team.group.continue','team.learning','team.office','team.btw.start','team.btw.action','team.secret.purpose','team.private.send','team.job.cancel','team.session.open','team.bot.delete','team.bot.duplicate','team.room.delete','team.history.search','team.transcript','team.pin','team.react','team.prefs','team.question.answer','team.view.answer','team.usage','team.connectors','team.schedules','team.schedule.save','team.schedule.toggle','team.schedule.delete','team.capabilities','team.capability.save','team.capability.delete','team.capability.attach'].includes(args.channel))throw new Error('Unknown PI-bot operation.');
+    if(!['team.updates','team.sidebar.sections','team.apps','team.template','team.fileWaits','team.startup','team.microphone','team.file.open','team.attachment.upload','team.plugins','team.mode.check','team.session.status','team.session.act','team.github','team.bot.main','team.skill.import','team.extensions','team.browser','team.speech','team.mcp.login','team.secret.transfer','team.attachment.preview','team.mcp.save','team.mcp.delete','team.mcp.tools','team.secrets','team.secret.set','team.secret.get','team.secret.delete','team.secret.export','team.secret.import','team.recovery','team.attention','team.bot.preview','team.bot.permission','team.theme','team.backup','team.bot.patch','team.room.patch','team.bot.appearance','team.avatar.library','team.bootstrap','team.state','team.models','team.workspaces','team.appearance','team.bot.save','team.memory.view','team.memory.add','team.memory.forget','team.memory.ask','team.room.save','team.group.send','team.group.stop','team.group.continue','team.learning','team.office','team.btw.start','team.btw.action','team.secret.purpose','team.private.send','team.job.cancel','team.session.open','team.bot.delete','team.bot.duplicate','team.room.delete','team.history.search','team.transcript','team.pin','team.react','team.prefs','team.question.answer','team.view.answer','team.usage','team.connectors','team.schedules','team.schedule.save','team.schedule.toggle','team.schedule.delete','team.capabilities','team.capability.save','team.capability.delete','team.capability.attach'].includes(args.channel))throw new Error('Unknown PI-bot operation.');
     return beginRequest(args);
   }
   if(method==='request.read'){

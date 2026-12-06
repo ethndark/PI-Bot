@@ -46,7 +46,7 @@ async function createView(team,args,owner,ctx){
   if(checked.interactive)for(const prior of team.state.views||[])if(prior.botId===record.botId&&prior.status==='pending')edit.set(prior,'status','superseded');
   edit.append(team.state,'views',record);try{await team.save();}catch(error){edit.rollback();throw error;}
   if(checked.interactive&&typeof ctx?.concludeTurn==='function')await ctx.concludeTurn();
-  return JSON.stringify({id:record.id,status:checked.interactive?'waiting_for_user':'displayed',note:checked.interactive?'The card is on screen. End this turn now. The submitted answer arrives later as a new user message; never poll or wait for it.':'The view is on screen.'});
+  return JSON.stringify({id:record.id,status:checked.interactive?'waiting_for_user':'displayed',note:checked.interactive?'卡片已显示。请立即结束本回合。提交的回答稍后作为一条新的用户消息送达；绝不要轮询或等待。':'视图已显示。'});
 }
 function replyOf(record){return JSON.stringify({kind:'answer_to_pending_view',tool:'show_view',views:[{id:record.id,title:record.title,view:record.view}],answers:[{id:record.id,action:record.action,values:record.values}]});}
 function replyDisplay(record){

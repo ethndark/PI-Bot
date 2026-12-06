@@ -46,5 +46,5 @@ function assertRun(team,bot,room,options={}){
   if(options.fromBotId){const source=team.state.bots.find(b=>b.id===options.fromBotId)||protectedBots(team).find(b=>b.id===options.fromBotId);if(!source){if(isPrivate(bot))throw privateError(bot);return;}assertMessage(source,bot);}
   if(isPrivate(bot)&&(options.replyTo||options.parentJobId))throw new Error('私密 Bot 不能自动把结果返回给其他 Bot。');
 }
-function context(bot){return isPrivate(bot)?'Privacy: You are a private Bot. Keep your chats, memory and work in your own folder. Do not publish to shared memory, skills or other Bots. Ask the user to explicitly transfer anything they want shared. PI Desktop native tools retain host permissions; this is not an OS sandbox.\n':'';}
+function context(bot){return isPrivate(bot)?'隐私：你是私密 Bot。聊天、记忆与工作都只保留在你自己的文件夹里，不要发布到共享记忆、技能或其他 Bot。需要共享的内容，请让用户明确转交。PI Desktop 原生工具仍按宿主权限执行，这不是操作系统级沙箱。\n':'';}
 module.exports={isPrivate,canSee,privateError,assertTarget,assertMessage,assertRun,guardTool,context,checkPrivateChange,checkPublicDirectory,validatePrivateState,protectedBots,overlap};

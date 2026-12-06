@@ -100,3 +100,17 @@ test('read acknowledgements suppress stale polls but preserve new messages and m
     item={unread:true,chat:[{id:'two'}]};read.check();await tick();assert.equal(count,2);read.manual();item.unread=true;read.check();assert.equal(item.unread,true);
   }finally{read.dispose();}
 });
+test('pending questions and permission prompts are polled for conversations the user is not viewing',async()=>{
+  const {createNativeQuestions}=await import('../renderer/native-questions.mjs'),s=state(),calls=[];let withPrompts=true;
+  const source={channels:{invoke:{pendingInteractive:'pending',askToolResolve:'resolve'}},async invoke(channel,input){calls.push(input.sessionId);if(input.sessionId==='private'&&withPrompts)return {asks:[{sessionId:'private',requestId:'r1',questions:[{question:'从哪开始',options:['前端']}]}],permissions:[{sessionId:'private',toolName:'Bash',risk:'high',reason:'Runs a shell command'}]};return {asks:[]};}};
+  const ui=createNativeQuestions({getState:()=>s,getSelection:()=>({kind:'room',id:'g'}),onChange(){},source,intervalMs:60000});
+  try{
+    await ui.sync();
+    assert(calls.includes('private'),'a session outside the selected conversation must still be polled');
+    assert.equal(ui.list().length,1);assert.equal(ui.list()[0].botId,'b');
+    const perms=ui.pendingPermissions();
+    assert.equal(perms.length,1);assert.equal(perms[0].toolName,'Bash');assert.equal(perms[0].owner.botId,'b');
+    withPrompts=false;await ui.sync();
+    assert.equal(ui.pendingPermissions().length,0,'resolved permission prompts must disappear');
+  }finally{ui.close();}
+});

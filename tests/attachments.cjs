@@ -49,7 +49,7 @@ test('arbitrary plugin data and symlinks to it are never copied into readable sc
 });
 for(const group of [false,true])test((group?'group':'private')+' execution sends staged files and preserves the full original request',async ctx=>{
   const t=await fixture(ctx),text='原文'.repeat(11000)+'TAIL',file=path.join(t.data,'uploaded-files/note.txt');await fs.writeFile(file,'附件末尾-END');let prompt;
-  Object.assign(t,{state:{integrations:{}},settingWrites:Promise.resolve(),stopped:false,active:()=>true,session:async()=>group?'group-native':'private-native',model:async()=>({key:'test',input:['text','image']}),context:()=>'',waiters:new Map(),memory:null,
+  Object.assign(t,{state:{integrations:{}},settingWrites:Promise.resolve(),stopped:false,active:()=>true,session:async()=>group?'group-native':'private-native',model:async()=>({key:'test',input:['text','image']}),context:()=>'',turnContext:()=>'',waiters:new Map(),memory:null,
     invoke:async(operation,args)=>{if(operation==='agent/getStatus')return {status:{isRunning:false}};if(operation==='agent/prompt'){prompt=args[0];return {accepted:true,turnId:'turn'};}throw Error(operation);},save:async()=>{for(const resolve of t.waiters.values())resolve();}});
   t.longMessages=new LongMessages(t);t.integrations={images:new ImageCache(t)};const bot={id:'bot',name:'Bot',role:'Worker'},job={id:'job',botId:'bot',task:group?'请整理原始资料':text,sourceUserContent:group?text:undefined,attachments:[{path:file,name:'note.txt',kind:'file'}]};
   const room=group?{id:'group',name:'Group',log:[]}:null;t.state.rooms=room?[room]:[];

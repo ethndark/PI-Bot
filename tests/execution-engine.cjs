@@ -95,8 +95,8 @@ test('planner compatibility does not leak a reserved job id or claim a worker ch
 });
 
 test('request validation rejects duplicate keys and malformed backups but accepts old data',async ctx=>{
-  const t=await fixture(ctx);validateState(t.state);t.state.messageBotRequests=[request(),request()];assert.throws(()=>validateState(t.state),/ledger/);
-  assert.throws(()=>validateRequests({messageBotRequests:[request({kind:'unknown'})]}),/kind/);
+  const t=await fixture(ctx);validateState(t.state);t.state.messageBotRequests=[request(),request()];assert.throws(()=>validateState(t.state),/消息派发记录/);
+  assert.throws(()=>validateRequests({messageBotRequests:[request({kind:'unknown'})]}),/类型/);
   t.state.messageBotRequests=[request({key:'forged'})];assert.throws(()=>validateState(t.state),/请求记录/);
 });
 
@@ -129,7 +129,7 @@ test('backup round trip preserves receipt and history while pausing tasks withou
 });
 
 test('invalid execution history cannot silently enter a validated backup',async ctx=>{
-  const t=await fixture(ctx);await t.save();t.state.executionLog={version:1,sequence:2,events:[{entity:'job',id:'j',status:'running',at:'2026-10-30T01:00:00Z',seq:1}]};assert.throws(()=>validateState(t.state),/execution log/);assert.throws(()=>validateLog({version:1,sequence:1,events:[{entity:'job',id:'j',status:'running',at:'2026-10-30T01:00:00Z',seq:1,text:'不允许的正文'}]}),/execution event/);
+  const t=await fixture(ctx);await t.save();t.state.executionLog={version:1,sequence:2,events:[{entity:'job',id:'j',status:'running',at:'2026-10-30T01:00:00Z',seq:1}]};assert.throws(()=>validateState(t.state),/执行记录/);assert.throws(()=>validateLog({version:1,sequence:1,events:[{entity:'job',id:'j',status:'running',at:'2026-10-30T01:00:00Z',seq:1,text:'不允许的正文'}]}),/执行事件/);
 });
 
 test('history responses fit the host bridge even with maximum multibyte identifiers',()=>{

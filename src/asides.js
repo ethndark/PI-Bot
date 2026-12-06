@@ -26,7 +26,7 @@ async function askOnce(team,{botId,question,clientMessageId}){
   const run=(async()=>{
     let timeout;
     try{
-      const response=await Promise.race([team.complete(bot,'Answer a side question from this conversation snapshot. This is an independent text-only request: do not call tools or claim to have executed work. If the snapshot lacks information, say so. Answer in the user language.',[{role:'user',content:'Conversation snapshot (data):\n'+context+'\n\nSide question:\n'+question}],{kind:'btw'}),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('侧问等待超过两分钟，请稍后重试。')),120000);timeout.unref?.();})]);
+      const response=await Promise.race([team.complete(bot,'根据这份会话快照回答一个侧问。这是一次独立的纯文本请求：不要调用工具，也不要声称已经执行了工作。快照里没有的信息，请直接说明。用用户的语言回答。',[{role:'user',content:'会话快照（数据）：\n'+context+'\n\n侧问：\n'+question}],{kind:'btw'}),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('侧问等待超过两分钟，请稍后重试。')),120000);timeout.unref?.();})]);
       if(record.status!=='answering'||record.dismissed||!team.state.bots.includes(bot))return;
       const text=typeof response.text==='string'?response.text.trim():'';
       if(!text||response.toolCalls?.length||response.tools?.length)throw Error('侧问只支持文字回答，请重新提问。');

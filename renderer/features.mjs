@@ -211,7 +211,26 @@ export function createFeatures({app,call,getState,update,selectChat,onNative,not
   const apps=createApps({app,call,getState,avatar,onMcp:()=>pages.open('connectors'),onChanged:(accounts,connection)=>updateApps(connection||{configured:true,phase:'ready',accounts})});
   const attention=createAttention({body,show,call,isCurrent:token=>token===generation&&dialog.open,selectChat,close:()=>dialog.close(),notice,recovery:advanced.recovery});
   const pages=createSettingsPages({body,show,call,getState,update,savePreferences,notice,onNative:goNative,download,editEntity,avatar,cluster,isCurrent:token=>token===generation&&dialog.open,legacy:{apps:()=>{dialog.close();return apps.open();},preferences,capabilities,schedules,secrets:advanced.secrets,mcp:advanced.mcp,recovery:advanced.recovery,backups,extensions:extensions.extensions,history}});
-  return {...advanced,...extensions,syncApps(connection){updateApps(connection);apps.receive(connection);},apps:()=>apps.open(),plugins,preferences:()=>pages.open('general'),connectors:()=>pages.open('connectors'),capabilities,usage:options=>pages.open('usage',options),schedules,secrets:botId=>pages.open('secrets',{botId}),history,archivedHistory,memory,backups,about:()=>pages.open('about'),settings:page=>pages.open(page||'general'),isSettingsOpen:shell.isOpen,presentEntity(kind,name,form,restore){show(name,{page:kind==='bot'?'bots':'groups',move:'in',back:()=>pages.open(kind==='bot'?'bots':'groups')});const wrap=el('div','','bt-settings-form');wrap.append(form);body.append(wrap);disposeBody=restore;},close(){apps.close();extensions.dispose();shell.dispose();}};
+  // The session context lives in PI Desktop and grows with every turn. These controls let the
+  // user compress it, hand it off into a fresh session, or set both to happen on their own.
+  async function sessions(kind,id){
+    const token=show(kind==='room'?'群聊会话与上下文':'Bot 会话与上下文');
+    const view=await call('team.session.status',{kind,id});
+    if(token!==generation)return;
+    info('会话的上下文保存在 PI Desktop 里，每跑一轮就变长。压缩让宿主把旧内容压成摘要，聊天记录仍然保留；轮换会先写一份交接单、归档旧会话，下一次任务在新会话里接着做。两者都只在你点击按钮时执行。');
+    const list=el('div','','bt-set-card');
+    if(!view.sessions.length)list.append(el('p','还没有会话。','pi-settings-empty'));
+    for(const session of view.sessions){
+      const card=el('section','feature-card');
+      card.append(el('strong',session.botName+' · '+session.name),el('p','已用 '+session.turns+' 轮 · 模式 '+session.mode+' · 归档 '+session.archived+' 个旧会话'));
+      if(session.handoff)card.append(el('p','待交接：'+session.handoff));
+      const actions=el('div','','bt-actions');
+      actions.append(button('压缩会话',async()=>{const result=await call('team.session.act',{kind,id,key:session.key,botId:session.botId,action:'compact'});notice(result.results?.[0]?.message||'已处理。');await sessions(kind,id);}),button('轮换会话（带交接单）',async()=>{const result=await call('team.session.act',{kind,id,key:session.key,botId:session.botId,action:'rotate'});notice(result.results?.[0]?.message||'已处理。');await sessions(kind,id);}));
+      card.append(actions);list.append(card);
+    }
+    body.append(el('h3','会话'),list);
+  }
+  return {...advanced,...extensions,sessions,syncApps(connection){updateApps(connection);apps.receive(connection);},apps:()=>apps.open(),plugins,preferences:()=>pages.open('general'),connectors:()=>pages.open('connectors'),capabilities,usage:options=>pages.open('usage',options),schedules,secrets:botId=>pages.open('secrets',{botId}),history,archivedHistory,memory,backups,about:()=>pages.open('about'),settings:page=>pages.open(page||'general'),isSettingsOpen:shell.isOpen,presentEntity(kind,name,form,restore){show(name,{page:kind==='bot'?'bots':'groups',move:'in',back:()=>pages.open(kind==='bot'?'bots':'groups')});const wrap=el('div','','bt-settings-form');wrap.append(form);body.append(wrap);disposeBody=restore;},close(){apps.close();extensions.dispose();shell.dispose();}};
 }
 function download(name,text,type){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function localISO(date){const pad=n=>String(n).padStart(2,'0');return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate())+'T'+pad(date.getHours())+':'+pad(date.getMinutes());}

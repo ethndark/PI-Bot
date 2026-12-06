@@ -126,17 +126,17 @@ class Integrations{
     const server=http.createServer(async(req,res)=>{
       const reply=(code,value)=>{if(res.destroyed)return;res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
       try{
-        if(req.headers.origin||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return reply(403,{error:'Loopback requests only'});
-        const config=this.team.state.integrations?.api;if(!config?.enabled)return reply(503,{error:'disabled'});const expected=this.team.vault.value(config.ownerId,'PIBOT_API_TOKEN'),provided=String(req.headers.authorization||'').replace(/^Bearer /,'');const a=Buffer.from(expected),b=Buffer.from(provided);if(a.length!==b.length||!timingSafeEqual(a,b))return reply(401,{error:'Unauthorized'});
-        if(!/^127\.0\.0\.1:\d+$/.test(req.headers.host||''))return reply(403,{error:'Invalid Host'});
+        if(req.headers.origin||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return reply(403,{error:'仅允许本机回环请求'});
+        const config=this.team.state.integrations?.api;if(!config?.enabled)return reply(503,{error:'未启用'});const expected=this.team.vault.value(config.ownerId,'PIBOT_API_TOKEN'),provided=String(req.headers.authorization||'').replace(/^Bearer /,'');const a=Buffer.from(expected),b=Buffer.from(provided);if(a.length!==b.length||!timingSafeEqual(a,b))return reply(401,{error:'未授权'});
+        if(!/^127\.0\.0\.1:\d+$/.test(req.headers.host||''))return reply(403,{error:'Host 无效'});
         const u=new URL(req.url,'http://127.0.0.1');if(req.method==='GET'&&u.pathname==='/v1/bots')return reply(200,{bots:this.team.state.bots.filter(b=>config.botIds.includes(b.id)).map(b=>({id:b.id,name:b.name}))});
-        const match=/^\/v1\/bots\/([a-zA-Z0-9_-]+)\/(messages|jobs)$/.exec(u.pathname);if(!match||!config.botIds.includes(match[1]))return reply(404,{error:'Not found'});
+        const match=/^\/v1\/bots\/([a-zA-Z0-9_-]+)\/(messages|jobs)$/.exec(u.pathname);if(!match||!config.botIds.includes(match[1]))return reply(404,{error:'未找到'});
         if(req.method==='GET'&&match[2]==='jobs')return reply(200,this.team.vault.clean({jobs:this.team.state.jobs.filter(j=>j.botId===match[1]&&!j.roomId).slice(-30).map(j=>({id:j.id,status:j.status,result:j.result,error:j.error}))}));
-        if(req.method!=='POST'||match[2]!=='messages'||!String(req.headers['content-type']||'').startsWith('application/json'))return reply(405,{error:'Use JSON POST'});
+        if(req.method!=='POST'||match[2]!=='messages'||!String(req.headers['content-type']||'').startsWith('application/json'))return reply(405,{error:'请使用 JSON POST'});
         const now=Date.now();for(const [key,at] of this.apiSeen)if(now-at>60000)this.apiSeen.delete(key);if(this.apiSeen.size>=30)return reply(429,{error:'30 submissions per minute'});this.apiSeen.set(randomUUID(),now);
-        let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>40000){reply(413,{error:'Body too large'});req.destroy();return;}chunks.push(chunk);}const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(typeof value.content!=='string'||!value.content.trim()||value.content.length>32000||typeof value.messageId!=='string'||! /^[a-zA-Z0-9-]{16,80}$/.test(value.messageId))return reply(400,{error:'content and stable messageId (16-80 letters/digits/hyphens) are required'});
+        let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>40000){reply(413,{error:'请求体过大'});req.destroy();return;}chunks.push(chunk);}const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(typeof value.content!=='string'||!value.content.trim()||value.content.length>32000||typeof value.messageId!=='string'||! /^[a-zA-Z0-9-]{16,80}$/.test(value.messageId))return reply(400,{error:'必须提供 content 与稳定的 messageId（16–80 位字母、数字或连字符）'});
         const accepted=await this.team.submitMessage('bot',match[1],value.content,{clientMessageId:value.messageId});reply(202,accepted);
-      }catch{reply(400,{error:'Request failed; inspect PI-bot status before retrying with the same messageId.'});}
+      }catch{reply(400,{error:'请求失败；用同一个 messageId 重试前，请先核对 PI Bot 状态。'});}
     });server.requestTimeout=15000;server.headersTimeout=10000;server.maxConnections=16;
     try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(c.port,'127.0.0.1',resolve);});this.server=server;this.apiAddress='http://127.0.0.1:'+server.address().port;server.on('error',()=>{this.apiError='API 监听器异常，请检查端口。';});}catch{server.close();this.apiError='API 端口不可用，请更换端口后保存。';throw Error(this.apiError);}
   }

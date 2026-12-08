@@ -23,9 +23,12 @@ test('the mode body carries the rules that used to live in the skills',()=>{
   for(const rule of ['立即使用可用工具完成被派发的任务','表示收到或承诺开始不等于完成','输出文件名要各自独立','message_bot','read_own_chat','post_group','只做任务明确要求的事','全程使用中文','request_secret'])
     assert(workerDoc.includes(rule),'the execution mode is missing: '+rule);
   const adminDoc=botModes.modeDocument(admin);
-  for(const rule of ['只负责澄清、拆分、派发，并汇总已核实的结果','你不能执行任务','绝不声称你没核实过的工作','create_bot','delete_group','不要在同一响应里派发刚创建的 Bot','返回的结果、附件中的规划资料','原生 Agent 模式'])
+  for(const rule of ['只负责澄清、拆分、派发，并汇总已核实的结果','你不能执行任务','绝不声称你没核实过的工作','create_bot','delete_group','不要在同一响应里派发刚创建的 Bot','返回的结果、附件中的规划资料'])
     assert(adminDoc.includes(rule),'the administrator mode is missing: '+rule);
   assert(workerDoc.includes('执行成员「后端开发助手」')&&adminDoc.includes('主助手「Chief」'));
+  assert(!adminDoc.includes('立即使用可用工具完成被派发的任务'),'主助手模式不得再拼执行规则');
+  assert(adminDoc.includes('permission: contract'),'主助手模式必须只读');
+  assert(workerDoc.includes('permission: agent'),'执行成员默认可写');
 });
 
 test('the creation brief reaches the mode instead of the task message',()=>{

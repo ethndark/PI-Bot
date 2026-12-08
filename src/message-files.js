@@ -13,7 +13,7 @@ async function openMessageFile(team,input){
   name=name.replace(/#L?\d+(?:-L?\d+)?$/,'').replace(/:\d+(?::\d+)?$/,'');
   const job=team.state.jobs.find(j=>j.id===(line.deliverySourceId||line.jobId||line.attachmentJobId)||line.id===j.id+':result');
   const origin=team.state.bots.find(b=>b.id===(job?.botId||line.botId||item.id));
-  const workspace=await team.pi.workspace.get(),folder=item.workDir||origin?.sessionWorkspaces?.[job?.roomId||'private']||origin?.workDir||workspace?.path;
+  const workspace=await team.pi.workspace.get(),folder=item.workDir||origin?.sessionWorkspaces?.[require('./bot-chats').keyOfJob(job,origin)]||origin?.workDir||workspace?.path;
   if(!folder)throw Error('请先选择工作区。');
   const base=await fs.realpath(folder).catch(()=>fs.realpath(workspace?.path||''));let candidate=path.resolve(base,name),full;try{full=await fs.realpath(candidate);}catch{throw Error('文件链接指向的文件不存在。');}const relative=path.relative(base,full);
   if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('文件链接超出这条消息的工作目录。');

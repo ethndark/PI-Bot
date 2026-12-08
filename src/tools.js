@@ -11,16 +11,19 @@ const {pageLines}=require('./coordination');
 const {expand}=require('./capabilities');
 const {resourcePath}=require('./skill-import');
 const privacy=require('./privacy');
+const {isPrivateKey}=require('./bot-chats');
+const {CAPABILITIES}=require('./bot-contract');
 const {randomUUID}=require('node:crypto');
 // Legacy export only; handoffs use dependency ancestry rather than a hop limit.
 const MAX_HOPS=4;
 function ownerOf(team,sessionId){
-  for(const bot of team.state.bots)for(const [key,id] of Object.entries(bot.sessions||{}))if(id===sessionId)return {bot,room:key==='private'?null:team.state.rooms.find(r=>r.id===key)};
+  for(const bot of team.state.bots)for(const [key,id] of Object.entries(bot.sessions||{}))if(id===sessionId)return {bot,room:isPrivateKey(key)?null:team.state.rooms.find(r=>r.id===key)};
   return null;
 }
 async function installTools(team){
   const names=[];
   const field=(description)=>({type:'string',description});
+  const contractSchema=(description)=>({type:'object',description,properties:{read:{type:'array',items:{type:'string'},maxItems:12,description:'可读范围（相对工作目录的路径 glob），至少一项；整个工作目录都可读时写「整个工作目录」'},write:{type:'array',items:{type:'string'},maxItems:12,description:'可写范围，必须是可读范围的子集；留空表示不修改用户仓库'},deny:{type:'array',items:{type:'string'},maxItems:12,description:'禁止项：路径 glob 或行为禁令'},capabilities:{type:'array',items:{type:'string',enum:CAPABILITIES},maxItems:7,description:'能力标签，至少一项'},deliverable:field('交付物形态'),acceptance:field('做到什么算完成')},required:['read','capabilities','deliverable','acceptance'],additionalProperties:false});
   async function register(name,description,properties,required,execute,risk='low'){
     if(!team.pi.agent?.registerTool)return;
     await team.pi.agent.registerTool({name,description,risk,schema:{type:'object',properties,required,additionalProperties:false},execute:async(args,ctx)=>{
@@ -60,12 +63,13 @@ async function installTools(team){
   });
   await register('read_group_report','读取本群某条成员成果的完整报告（编号取自提示里的「本群成员成果索引」）。需要用到别的成员已经核实过的结论时，先读它，不要重新读代码或重复核实；引用时说明用了哪一条。',{index:{type:'integer',minimum:1,description:'成果编号，取自本群成员成果索引'}},['index'],async(args,owner)=>{if(!owner.room)throw Error('这个工具只能在群聊里使用。');return JSON.stringify(memberResults.readReport(owner.room,Number(args.index)));});
   await register('ask_user','显示一张问题卡片。回答稍后作为一条独立任务返回。请结束本回合或继续独立工作；绝不要循环等待。',{question:field('自包含的问题'),detail:field('问题下方的可选补充说明'),options:{type:'array',maxItems:6,items:{type:'object',properties:{label:field('简短选项'),description:field('一句话说明')},required:['label'],additionalProperties:false}},multiSelect:{type:'boolean'},allowCustom:{type:'boolean'},choices:{type:'array',items:{type:'string'},maxItems:8,description:'旧版的纯文本选项'}},['question'],async(args,owner,ctx)=>createQuestion(team,args,owner,ctx),'medium');
-  await register('update_bot','修改你自己的显示名称、职责标签、颜色、指令或设置。只有 PI Bot 主助手才能修改其他 Bot。工作文件夹只能在目标空闲时更改；绝不会改动正在运行的会话目录或权限角色。',{bot:field('准确的 Bot 名称；省略表示你自己'),name:field('显示名称'),role:field('显示用的职责标签'),instructions:field('替换后的指令'),model:field('已存在的 PI 模型 key'),color:field('调色板中的颜色名；空字符串恢复默认'),work_dir:field('已存在的绝对文件夹路径，仅在用户要求时填写；空字符串恢复团队工作区。目标必须空闲。')},[],async(args,owner)=>{
+  await register('update_bot','修改你自己的显示名称、职责标签、颜色、指令或设置。只有 PI Bot 主助手才能修改其他 Bot。工作文件夹只能在目标空闲时更改；绝不会改动正在运行的会话目录或权限角色。',{bot:field('准确的 Bot 名称；省略表示你自己'),name:field('显示名称'),role:field('显示用的职责标签'),instructions:field('替换后的指令'),model:field('已存在的 PI 模型 key'),color:field('调色板中的颜色名；空字符串恢复默认'),work_dir:field('已存在的绝对文件夹路径，仅在用户要求时填写；空字符串恢复团队工作区。目标必须空闲。'),contract:contractSchema('修改契约时填写：完整契约，草案会先给用户确认')},[],async(args,owner,ctx)=>{
     const target=args.bot?find(args.bot):owner.bot;if(target.id!==owner.bot.id&&owner.bot.role!=='Administrator')throw new Error('只有主助手可以修改其他 Bot。');
+    if(args.contract!==undefined){await team.proposeContract(owner.bot,{action:{type:'update_bot',id:target.id,name:args.name,roleLabel:args.role,instructions:args.instructions,modelKey:args.model,color:args.color,...(args.work_dir!==undefined?{workDir:args.work_dir}:{}),contract:args.contract},room:owner.room,options:{groupEpoch:ctx.groupEpoch}});return '已给出「'+target.name+'」的契约草案，等用户确认后才会生效。';}
     if(args.color&&!(await import('../renderer/upstream/characters.mjs')).isColor(args.color))throw Error('头像颜色无效。');
     await team.upsertBot({...target,name:args.name??target.name,roleLabel:args.role??target.roleLabel,instructions:args.instructions??target.instructions,modelKey:args.model??target.modelKey,...(args.color!==undefined?{color:args.color}:{}),...(args.work_dir!==undefined?{workDir:args.work_dir}:{})},undefined,owner.bot);return '已更新 '+target.name;
   },'medium');
-  await register('create_bot','仅限主助手：创建一个执行成员；除非另行指定，它继承你的模型，会收到首次背景并向用户问好。',{name:field('不重名的名称'),role:field('显示用的职责'),instructions:field('职责'),brief:field('用户为什么需要这个 Bot；作为首次背景'),model:field('已存在的 PI 模型 key，仅在用户要求时填写'),work_dir:field('已存在的绝对文件夹路径；仅在用户要求时填写')},['name','instructions'],async(args,owner)=>{if(owner.bot.role!=='Administrator')throw Error('请让主助手来创建 Bot。');const bot=await createBotFrom(team,owner.bot,{name:args.name,roleLabel:args.role,instructions:args.instructions,modelKey:args.model,brief:args.brief,...(args.work_dir!==undefined?{workDir:args.work_dir}:{})});return '已创建 '+bot.name+'；它会在私聊里向用户问好。';},'medium');
+  await register('create_bot','仅限主助手：创建一个执行成员；除非另行指定，它继承你的模型。必须给出工作目录与完整契约（可读范围、可写范围、禁止项、能力标签、交付物、验收标准）；契约草案会先给用户确认，确认后才创建。',{name:field('不重名的名称'),role:field('显示用的职责'),instructions:field('职责'),brief:field('用户为什么需要这个 Bot；作为首次背景'),model:field('已存在的 PI 模型 key，仅在用户要求时填写'),work_dir:field('已存在的绝对文件夹路径'),contract:contractSchema('这个 Bot 的契约，草案会先给用户确认')},['name','instructions','work_dir','contract'],async(args,owner,ctx)=>{if(owner.bot.role!=='Administrator')throw Error('请让主助手来创建 Bot。');await team.proposeContract(owner.bot,{action:{type:'create_bot',name:args.name,roleLabel:args.role,instructions:args.instructions,modelKey:args.model,brief:args.brief,workDir:args.work_dir,contract:args.contract},room:owner.room,options:{groupEpoch:ctx.groupEpoch}});return '已给出「'+args.name+'」的契约草案，等用户确认后才会创建。';},'medium');
   await register('create_group','仅限主助手：创建一个群聊；除非另选管理员，你会自动成为群聊管理员。用 post_to_group 发起讨论。',{members:{type:'array',items:{type:'string'},minItems:1,maxItems:100},name:field('群聊名称；默认用成员名'),notice:field('共同指令'),admin:field('Bot 名称或 ID；默认是你自己'),mode:{type:'string',enum:['admin','everyone']},executionMode:{type:'string',enum:['serial','parallel']}},['members'],async(args,owner)=>{if(owner.bot.role!=='Administrator')throw Error('只有主助手可以创建群聊。');const room=await createGroupFrom(team,owner.bot,{members:args.members.map(n=>find(n).id),name:args.name,notice:args.notice,adminId:args.admin?find(args.admin).id:undefined,replyMode:args.mode,executionMode:args.executionMode});return JSON.stringify({created:true,id:room.id,name:room.name,note:'用 post_to_group 发起讨论。'});},'medium');
   await register('delete_group','仅限主助手，且只在用户明确要求时：删除一个空闲群聊并归档其历史。',{group:field('群聊名称或 ID')},['group'],async(args,owner)=>{if(owner.bot.role!=='Administrator')throw Error('只有主助手可以删除群聊。');const room=pickRoom(args.group,owner);await team.deleteRoom(room.id);return '已删除 '+room.name+'；其历史已归档。';},'medium');
   await register('post_group','向一个可见群聊发布信息。它只添加一条可见消息，不会自动发起新一轮。如果你正在该群聊里发言，请直接写出最终回答，不要用这个工具。',{group:field('群聊名称'),message:field('给成员的信息')},['group','message'],async(args,owner)=>{

@@ -51,7 +51,8 @@ async function answerQuestion(team,input){
       try{await team.save();}catch(error){for(const k of Object.keys(question))delete question[k];Object.assign(question,before);throw error;}
       team.userSpoke();if(question.roomId){const room=team.state.rooms.find(r=>r.id===question.roomId);if(room)room.botRounds=0;}
     }
-    try{await deliverQuestion(team,question);}catch(error){question.deliveryError=String(error.message).slice(0,1000);throw error;}
+    // A dispatch card is applied by the plugin: the picked proposal is admitted as proposed.
+    try{if(question.dispatchId)await team.applyDispatchChoice(question,answer);else if(question.contractId)await team.applyContractChoice(question,answer);else await deliverQuestion(team,question);}catch(error){question.deliveryError=String(error.message).slice(0,1000);throw error;}
     await team.save();return team.snapshot();
   })();team.deliveries.set(key,run);try{return await run;}finally{team.deliveries.delete(key);}
 }

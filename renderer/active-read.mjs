@@ -3,7 +3,7 @@
 export function createActiveRead({getSelection,getItem,enabled,acknowledge,onChange,getStamp}){
   const pending=new Set(),cooldown=new Map(),seenStamps=new Map();let manual='',closed=false;
   const key=()=>{const s=getSelection();return s?s.kind+':'+s.id:'';};
-  const stamp=getStamp||(item=>JSON.stringify([item?.chat?.at(-1)?.id,item?.chat?.at(-1)?.at,item?.log?.at(-1)?.id,item?.log?.at(-1)?.at]));
+  const stamp=getStamp||(item=>{const lines=item?.activeChatId&&item.activeChatId!=='default'?item?.privateChats?.[item.activeChatId]:item?.chat,last=lines?.at(-1);return JSON.stringify([last?.id,last?.at,item?.log?.at(-1)?.id,item?.log?.at(-1)?.at]);});
   function check(){
     if(closed||!enabled())return;const selection=getSelection(),id=key(),item=getItem();
     if(!item?.unread||!id||id===manual)return;

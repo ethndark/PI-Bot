@@ -137,7 +137,7 @@ test('answered question delivery errors remain visible in pending attention',asy
   const t=await fixture(ctx);t.state.questions.push({id:'q-error',botId:'a',status:'answered',deliveryPending:true,deliveryError:'本群已停止'});assert(t.attention.list({category:'issues'}).rows.some(r=>r.kind==='answer'&&r.sourceId==='q-error'));
 });
 test('conflict resolution invalidates old group generations and an in-flight private planner',async ctx=>{
-  const t=await fixture(ctx),{StateFile}=require('../src/state-file'),entered=barrier(),unblock=barrier();t.context=()=>'';t.complete=async()=>{entered.resolve();await unblock.promise;return {text:JSON.stringify({reply:'旧分派',assignments:[{botId:'a',task:'不能启动'}]})};};
+  const t=await fixture(ctx),{StateFile}=require('../src/state-file'),entered=barrier(),unblock=barrier();t.context=()=>'';t.nativePlan=async()=>{entered.resolve();await unblock.promise;return {text:JSON.stringify({reply:'旧分派',assignments:[{botId:'a',task:'不能启动'}]})};};
   await t.save();t.store=new StateFile(t.file);await t.store.acquire();await t.store.load();const old=t.runPrivateChat('chief','测试',{acceptedInput:true});old.catch(()=>{});await entered.promise;await fs.writeFile(t.file,JSON.stringify({...t.state,prefs:{external:true}}));await assert.rejects(()=>t.save(),e=>e.code==='PI_BOT_STORE_CONFLICT');await t.resolveStoreConflict();assert.equal(t.room('room').workEpoch,1);unblock.resolve();await assert.rejects(old,/执行状态已改变/);await drain(t);assert.equal(t.executed.length,0);
 });
 test('administrator planning cannot submit before its own claim is saved',async ctx=>{

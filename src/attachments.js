@@ -6,7 +6,7 @@ async function previewAttachment(team,input){
   let files;
   if(input.jobId){const job=team.state.jobs.find(j=>j.id===input.jobId);files=job?.attachments;}
   else if(input.roomId)files=team.room(input.roomId).log.find(l=>l.id===input.lineId)?.attachments;
-  else if(input.botId)files=team.bot(input.botId).chat?.find(l=>l.id===input.lineId)?.attachments;
+  else if(input.botId)files=require('./bot-chats').allLines(team.bot(input.botId)).find(l=>l.id===input.lineId)?.attachments;
   if(!Number.isInteger(input.index)||input.index<0||!files?.[input.index])throw Error('只能预览用户已附加的文件。');
   const file=files[input.index];if(typeof file.path!=='string'||!path.isAbsolute(file.path)||! /\.(png|jpe?g|webp|gif)$/i.test(file.path))throw Error('此文件不支持图片预览。');
   const stat=await fs.stat(file.path);if(!stat.isFile()||stat.size>MAX_IMAGE_BYTES)throw Error('图片预览支持单张 20 MB 以内的图片。');

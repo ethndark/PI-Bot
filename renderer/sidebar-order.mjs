@@ -2,5 +2,5 @@
 export function compareSidebarEntries(a,b){
   return Number(Boolean(b.item.pinned))-Number(Boolean(a.item.pinned))
     ||(a.item.sidebarOrder??Number.MAX_SAFE_INTEGER)-(b.item.sidebarOrder??Number.MAX_SAFE_INTEGER)
-    ||String(b.item.log?.at(-1)?.at||b.item.chat?.at(-1)?.at||'').localeCompare(String(a.item.log?.at(-1)?.at||a.item.chat?.at(-1)?.at||''));
+    ||String(b.item.log?.at(-1)?.at||(b.item.activeChatId&&b.item.activeChatId!=='default'?b.item.privateChats?.[b.item.activeChatId]:b.item.chat)?.at(-1)?.at||'').localeCompare(String(a.item.log?.at(-1)?.at||a.item.chat?.at(-1)?.at||''));
 }

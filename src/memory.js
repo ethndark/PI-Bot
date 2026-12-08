@@ -2,12 +2,13 @@
 const {randomUUID}=require('node:crypto');
 const {linesOf}=require('./history');
 const privacy=require('./privacy');
+const {isPrivateKey}=require('./bot-chats');
 async function createMemoryAdapter(team,{review=true,reviewDelayMs=2000}={}){
   const upstream=await import('./upstream/memory.mjs');
   const hooks=new Map(),effects=[],tools=new Map(),registrations=[];let section;
   const chatOwners=new Map(),groupOwners=new Map(),chatOf=id=>'bot:'+id;
   const adminSession=(room,botId)=>'group-admin:'+room.id+':'+botId;
-  const sync=()=>{chatOwners.clear();groupOwners.clear();for(const bot of team.state.bots){chatOwners.set(chatOf(bot.id),bot.id);for(const [key,id] of Object.entries(bot.sessions||{})){if(key==='private')chatOwners.set(id,bot.id);else if(team.state.rooms.some(r=>r.id===key&&r.members.includes(bot.id)))groupOwners.set(id,{botId:bot.id,roomId:key});}}for(const room of team.state.rooms)for(const botId of room.members)if(rt.botOf(botId))groupOwners.set(adminSession(room,botId),{botId,roomId:room.id});rt.state.rooms=Object.fromEntries(team.state.rooms.map(r=>[r.id,{id:r.id,admin:r.adminId,members:r.members}]));};
+  const sync=()=>{chatOwners.clear();groupOwners.clear();for(const bot of team.state.bots){chatOwners.set(chatOf(bot.id),bot.id);for(const [key,id] of Object.entries(bot.sessions||{})){if(isPrivateKey(key))chatOwners.set(id,bot.id);else if(team.state.rooms.some(r=>r.id===key&&r.members.includes(bot.id)))groupOwners.set(id,{botId:bot.id,roomId:key});}}for(const room of team.state.rooms)for(const botId of room.members)if(rt.botOf(botId))groupOwners.set(adminSession(room,botId),{botId,roomId:room.id});rt.state.rooms=Object.fromEntries(team.state.rooms.map(r=>[r.id,{id:r.id,admin:r.adminId,members:r.members}]));};
   const roomOf=id=>{const room=team.state.rooms.find(r=>r.id===id);if(!room)return;const sessions={},segments={};for(const botId of room.members){const bot=team.state.bots.find(b=>b.id===botId);if(!bot)continue;sessions[bot.id]=bot.sessions?.[id]||adminSession(room,bot.id);segments[bot.id]=[{sessionId:adminSession(room,bot.id)},...(bot.sessionArchive||[]).filter(s=>s.roomId===id)];}return {...room,sessions,segments,admin:room.adminId,seq:room.log.length,log:room.log.map((line,i)=>({...line,botId:line.botId||team.state.bots.find(b=>b.name===line.who)?.id,seq:i+1}))};};
   const rt={home:team.data,config:{memoryReview:review,memoryReviewDelayMs:reviewDelayMs,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone},state:{rooms:{}},chatOwners,groupOwners,pastOwners:new Map(),chatOf,
     botOf:id=>team.state.bots.find(b=>b.id===id),findBot:name=>team.state.bots.find(b=>b.id===name||b.name===name),isMain:id=>team.state.bots.some(b=>b.id===id&&b.role==='Administrator'),isPrivate:id=>privacy.protectedBots(team).some(b=>b.id===id),canReadBot:(actor,target)=>actor===target||!privacy.protectedBots(team).some(b=>b.id===target),roomOf,

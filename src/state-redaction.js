@@ -10,7 +10,7 @@ function cleanRecord(vault,value){
 }
 function cleanState(vault,state){
   const copy=structuredClone(state);
-  const bot=value=>{if(value.chat)value.chat=cleanRecord(vault,value.chat);for(const key of ['memory','legacyMemory','background'])if(typeof value[key]==='string')value[key]=vault.redact(value[key]);if(value.kickoff)value.kickoff=cleanRecord(vault,value.kickoff);};
+  const bot=value=>{if(value.chat)value.chat=cleanRecord(vault,value.chat);if(value.privateChats)value.privateChats=cleanRecord(vault,value.privateChats);if(value.directChats)value.directChats=cleanRecord(vault,value.directChats);for(const key of ['memory','legacyMemory','background'])if(typeof value[key]==='string')value[key]=vault.redact(value[key]);if(value.kickoff)value.kickoff=cleanRecord(vault,value.kickoff);};
   const room=value=>{if(value.log)value.log=cleanRecord(vault,value.log);if(value.reports)value.reports=cleanRecord(vault,value.reports);if(value.pausedRelays)value.pausedRelays=cleanRecord(vault,value.pausedRelays);};
   for(const value of copy.bots||[])bot(value);
   for(const value of copy.rooms||[])room(value);

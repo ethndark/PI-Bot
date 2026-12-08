@@ -65,7 +65,7 @@ class Learning{
     const before=await fs.readFile(target,'utf8');if(before.length>LIMITS.agentsMax)throw Error('AGENTS.md 内容过长，未自动处理。');
     return {folder:real,path:target,before,existed:true,base:hash(before)};
   }
-  folderOf(job,bot){return job.workDir||bot.sessionWorkspaces?.[job.roomId||'private']||(job.roomId?this.team.state.rooms.find(r=>r.id===job.roomId)?.workDir:bot.workDir);}
+  folderOf(job,bot){return job.workDir||bot.sessionWorkspaces?.[require('./bot-chats').keyOfJob(job,bot)]||(job.roomId?this.team.state.rooms.find(r=>r.id===job.roomId)?.workDir:bot.workDir);}
   async review(botId,{manual=false}={}){
     if(this.running.has(botId)||this.closed||this.team.stopped)return;
     const marker={};this.running.set(botId,marker);
@@ -135,7 +135,7 @@ class Learning{
     if(!job||job.botId!==bot.id)throw Error('原任务已移除，无法核对项目。');
     const room=job.roomId?this.team.state.rooms.find(r=>r.id===job.roomId):null;
     if(job.roomId&&(!room||!room.members.includes(bot.id)))throw Error('原群聊或成员已变化，无法核对项目。');
-    const explicit=room?room.workDir:bot.workDir,session=bot.sessionWorkspaces?.[job.roomId||'private'];
+    const explicit=bot.workDir||room?.workDir,session=bot.sessionWorkspaces?.[require('./bot-chats').keyOfJob(job,bot)];
     const workspace=await this.team.pi.workspace.get();
     const ownerFolder=explicit||workspace?.path||session;
     if(!ownerFolder||await fs.realpath(ownerFolder)!==proposal.folder)throw Error('Bot 的项目目录已变化，未写入旧目录。');

@@ -1,6 +1,7 @@
 'use strict';
 const {permissionModes}=require('./coordination');
 const {configurePermission}=require('./permission-consent');
+const {isPrivateKey}=require('./bot-chats');
 // PI's approval modes are not DSH's filesystem sandbox presets. Keep native
 // meanings. These entry points run only after a user action in settings.
 // A stored preference is never replayed by the chat/session startup path.
@@ -10,7 +11,7 @@ async function setBotPermission(team,{botId,permissionMode}){
   const idle=()=>{if(bot.planning||team.state.jobs.some(j=>j.botId===botId&&team.active(j)))throw Error('请等待该 Bot 完成任务后再修改权限。');};idle();
   const targets=[];
   for(const [key,id] of Object.entries(bot.sessions||{})){
-    if(key!=='private'&&team.state.rooms.find(r=>r.id===key)?.permissionMode!=null)continue;
+    if(!isPrivateKey(key)&&team.state.rooms.find(r=>r.id===key)?.permissionMode!=null)continue;
     if(targets.some(t=>t.id===id))continue;
     const session=(await team.invoke('session/get',[{id,messageLimit:1}])).session;
     if(!session)throw Error('原生会话不可用，权限未保存。');

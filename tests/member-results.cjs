@@ -46,7 +46,7 @@ test('a report reads in full, and an unknown number says what to do',()=>{
 test('the turn prompt offers the index and the tool that reads it',()=>{
   const source=fs.readFileSync(path.join(root,'src/team.js'),'utf8');
   const tools=fs.readFileSync(path.join(root,'src/tools.js'),'utf8');
-  assert(source.includes('本群成员成果索引')&&source.includes('memberResults.indexText(room)'),'the worker turn carries the index');
+  assert(source.includes('本群成员成果索引')&&source.includes('memberResults.indexText(scope)'),'the worker turn carries the index');
   assert(source.includes('read_group_report'),'the turn tells the member how to read a report');
   assert(tools.includes("register('read_group_report'"),'the tool is registered');
   assert(source.includes('memberResults.isReport(l)'),'member reports are not also pasted into the capped chat context');

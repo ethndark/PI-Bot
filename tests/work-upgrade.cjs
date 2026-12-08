@@ -11,7 +11,7 @@ const drain=t=>Promise.allSettled([...t.memberChains.values(),...t.roomChains.va
 async function fixture(ctx){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pi-work-upgrade-')),t=new Team({__testHost:true,workspace:{get:async()=>({path:dir})},models:{list:async()=>[]}});
   t.data=dir;t.file=path.join(dir,'team.json');t.queueCheckpoint=()=>{};t.executed=[];
-  t.state={version:1,bots:[{id:'chief',name:'Chief',role:'Administrator',modelKey:'',chat:[]},{id:'a',name:'Alpha',role:'Worker',modelKey:'',chat:[]},{id:'b',name:'Bravo',role:'Worker',modelKey:'',chat:[]}],rooms:[{id:'room',name:'群聊',members:['chief','a','b'],adminId:'chief',log:[],workEpoch:0}],jobs:[],questions:[],views:[],completions:[],prefs:{},schedules:[]};
+  t.state={version:1,bots:[{id:'chief',name:'Chief',role:'Administrator',modelKey:'',chat:[]},{id:'a',name:'Alpha',role:'Worker',modelKey:'',chat:[]},{id:'b',name:'Bravo',role:'Worker',modelKey:'',chat:[]}],rooms:[{id:'room',name:'群聊',members:['chief','a','b'],adminId:'chief',log:[],workEpoch:0,dispatchMode:'auto'}],jobs:[],questions:[],views:[],completions:[],prefs:{},schedules:[]};
   t.vault=new Vault({state:t.state,backups:{root:dir}});t.handoffs=new Handoffs(t);t.mentions=await import('../src/upstream/mentions.mjs');
   t.execute=async job=>{t.executed.push({job:structuredClone(job),disk:JSON.parse(await fs.readFile(t.file,'utf8'))});job.status='completed';};
   ctx.after(async()=>{t.stopped=true;clearTimeout(t.timer);t.fileWaits?.close();t.schedules?.close();await drain(t);await t.writes;await t.memory?.close();await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});});return t;
@@ -49,7 +49,7 @@ test('ultimate group validation failure retains readable reply and dispatches no
   await assert.rejects(()=>t.coordinate(t.room('room'),'检查'));await drain(t);assert.equal(actions,0);assert.equal(t.executed.length,0);const row=t.room('room').log[0];assert(row.text.includes('先检查，再汇总。'));assert(row.text.includes('Alpha'));assert.equal(row.planDiagnostic.original,duplicate);
 });
 test('private planner and group result collection both use the bounded correction path',async ctx=>{
-  const t=await fixture(ctx);let calls=0;t.complete=async()=>({text:++calls===1?duplicate:valid});await t.runPrivateChat('chief','检查');await drain(t);assert.equal(calls,2);assert.equal(t.executed.length,1);
+  const t=await fixture(ctx);let calls=0;t.nativePlan=async()=>({text:++calls===1?duplicate:valid});await t.runPrivateChat('chief','检查');await drain(t);assert.equal(calls,2);assert.equal(t.executed.length,1);
   const batch={id:'batch',roomId:'room',adminId:'chief',groupEpoch:0,jobIds:[t.state.jobs[0].id],request:'检查',depth:0,status:'running'};t.state.workBatches=[batch];t.nativePlan=async()=>({text:++calls===3?duplicate:'{"reply":"已完成","assignments":[]}'});
   await collect(t,t.room('room'),batch,{rules:'rules',parsePlan});assert.equal(calls,4);assert.equal(batch.status,'completed');assert.equal(t.room('room').log.at(-1).text,'已完成');
 });

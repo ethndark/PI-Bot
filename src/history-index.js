@@ -15,7 +15,7 @@ class HistoryIndex{
       for(const session of sessions){if(this.cancelled||this.team.stopped){this.status.phase='cancelled';return;}if(!session.sessionId||seen.has(session.sessionId))continue;seen.add(session.sessionId);let before;
         try{for(let page=0;page<1000;page++){
           if(this.cancelled||this.team.stopped){this.status.phase='cancelled';return;}const r=await this.team.invoke('session/get',[{id:session.sessionId,messageLimit:100,contentLimit:16000,...(before===undefined?{}:{messageBefore:before})}]);const s=r.session;if(!s)break;
-          for(const m of s.messages||[])add({kind:session.roomId&&session.roomId!=='private'?'room':'bot',targetId:session.roomId&&session.roomId!=='private'?session.roomId:bot.id,name:bot.name,sessionId:session.sessionId,lineId:m.id,who:m.toolName||m.role,at:m.timestamp||m.createdAt,text:[textOf(m.content),m.thinking,typeof m.toolResult==='string'?m.toolResult:''].filter(Boolean).join('\n')});
+          for(const m of s.messages||[])add({kind:session.roomId&&!require('./bot-chats').isPrivateKey(session.roomId)?'room':'bot',targetId:session.roomId&&!require('./bot-chats').isPrivateKey(session.roomId)?session.roomId:bot.id,name:bot.name,sessionId:session.sessionId,lineId:m.id,who:m.toolName||m.role,at:m.timestamp||m.createdAt,text:[textOf(m.content),m.thinking,typeof m.toolResult==='string'?m.toolResult:''].filter(Boolean).join('\n')});
           this.status.count=rows.length;if(!s.hasMoreBefore)break;if(!Number.isInteger(s.messageStart)||before!==undefined&&s.messageStart>=before)throw Error('分页未前进。');before=s.messageStart;
         }}catch{this.status.errors++;}this.status.sessions=seen.size;
       }

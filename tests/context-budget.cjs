@@ -58,7 +58,7 @@ test('no prompt fragment can grow without a cap',()=>{
 
 test('the administrator planning request does not repeat its own rules',()=>{
   const source=fs.readFileSync(path.join(root,'src/team.js'),'utf8');
-  assert(source.includes('const bypassPrompt=planningInput;'),'the rules live in the system message only');
-  assert(!source.includes('const bypassPrompt=ADMIN_RULES+'),'the rules are still sent twice');
+  assert(source.includes('const reply=await this.nativePlan(null,bot,planningPrompt,planningId'),'the private planning turn runs as an agent turn, so the rules live in the mode only');
+  assert(!source.includes('this.complete(bot,ADMIN_RULES'),'the rules are still sent twice');
   assert(ADMIN_RULES.length>500,'the administrator rules stay in the system prompt');
 });

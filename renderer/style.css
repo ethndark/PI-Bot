@@ -528,6 +528,7 @@ button.bt-token>.bt-mark{flex:none}
 .pi-create-bot .bt-avedit{position:relative;inset:auto;transform:none;width:100%;box-sizing:border-box;box-shadow:none;animation:none}
 .pi-create-bot .bt-create-looks{padding:0;border:0;background:none}
 .pi-create-bot .bt-field{display:flex;flex-direction:column;gap:8px}
+.bt-contract-caps{display:flex;flex-wrap:wrap;gap:8px}.bt-contract-cap{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid rgba(128,128,128,.35);border-radius:999px;font-size:13px;line-height:18px;cursor:pointer}
 .pi-create-bot .bt-input{width:100%;box-sizing:border-box}
 .pi-create-bot .bt-model-trigger{width:100%;box-sizing:border-box}
 

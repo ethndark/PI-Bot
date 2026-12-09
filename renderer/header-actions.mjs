@@ -10,7 +10,7 @@ export function formatTokens(value){
   return (value/1e6).toFixed(1).replace(/\.0$/,'')+'M';
 }
 
-export function createHeaderActions({app,host,call,invoke,getState,getSelection,notice,menu,actions,onLayout}){
+export function createHeaderActions({app,host,call,invoke,getState,getSelection,notice,menu,actions,onLayout,extra=[],log=()=>{}}){
   let view=null,signature='',ticket=0,panel=null,open=false,disposed=false,lastFetch=0,retryTimer=0,layoutFrame=0,boxKey='';
   // The renderer answers host calls from one queue at 8 calls/s, and the host gives each call
   // 2s. A readout that refetched on every state change would lengthen that queue for everyone.
@@ -29,8 +29,8 @@ export function createHeaderActions({app,host,call,invoke,getState,getSelection,
   pill.append(icon('GaugeIcon'),pillLabel);
   const more=el('button','','bt-round pi-header-more');
   more.type='button';more.title='更多';more.setAttribute('aria-label','更多操作');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
-  more.append(icon('DotsIcon'));
-  host.replaceChildren(pill,more);
+  more.append(icon('MoreDotsIcon'));
+  host.replaceChildren(...extra,pill,more);
   requestLayout();
 
   const note=text=>el('p',text,'pi-context-note');
@@ -115,8 +115,9 @@ export function createHeaderActions({app,host,call,invoke,getState,getSelection,
     catch{if(disposed||mine!==ticket)return;view=null;}
     paint();
   }
-  pill.onclick=()=>{open=!open;pill.setAttribute('aria-expanded',String(open));if(!open){closePanel();return;}drawPanel();void sync(true);};
+  pill.onclick=()=>{log('上下文按钮点击',true);open=!open;pill.setAttribute('aria-expanded',String(open));if(!open){closePanel();return;}drawPanel();void sync(true);};
   more.onclick=()=>{
+    log('更多按钮点击',true);
     const rect=more.getBoundingClientRect(),selection=getSelection();
     more.setAttribute('aria-expanded','true');
     const group=[

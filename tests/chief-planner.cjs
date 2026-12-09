@@ -66,11 +66,23 @@ test('分派档案带上成员自己的工作目录', () => {
   assert.equal(dispatchProfile({ id: 'b', name: '后端', role: 'Worker' }, 'D:/group').workDir, 'D:/group');
 });
 
-test('规划输入带上可选目录与成员目录', () => {
+test('规划输入带候选目录、成员目录与群目录', () => {
   const source = require('node:fs').readFileSync(path.join(root, 'src/team.js'), 'utf8');
-  assert(source.includes('workspace:dirs.current,projects:dirs.projects'), '规划输入必须带当前工作区与候选项目');
-  assert(source.includes('workDir:b.workDir||'), '规划输入必须带每个成员的工作目录');
-  assert(source.includes('workDir:r.workDir||'), '规划输入必须带每个群的工作目录');
+  assert(source.includes('projects:dirs.projects'), '规划输入必须带候选目录');
+  assert(source.includes("(worker.workDir||'未设置')"), '规划输入必须带每个成员自己的工作目录');
+  assert(source.includes("group.workDir?' · 目录 '+group.workDir"), '规划输入必须带每个群的工作目录');
+  assert(!source.includes('workspace:dirs.current'), '会话本身就有工作目录，不用再塞 workspace');
+});
+
+test('规划回合发给 Agent 的是短清单，不是 JSON 数据块', async ctx => {
+  const { team } = await fixture(ctx);
+  team.state.completions = [];
+  let input;
+  team.nativePlan = async (room, bot, prompt) => { input = prompt; return { text: '{"reply":"好的","assignments":[]}', usageId: 'u1' }; };
+  await team.runPrivateChat('admin', '你好');
+  assert(input.includes('用户请求：你好'), '必须是给人看的清单');
+  assert(!input.includes('"projects"'), '不再塞 JSON 数据块');
+  assert(!input.includes('"workspace"'), '不再塞 JSON 数据块');
 });
 
 test('主助手设置页不再提供直接执行开关', () => {

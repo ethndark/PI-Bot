@@ -47,8 +47,10 @@ test('no prompt fragment can grow without a cap',()=>{
   const source=fs.readFileSync(path.join(root,'src/team.js'),'utf8');
   assert(!source.includes('.slice(0,1500)'),'the group transcript cap is gone');
   assert(!source.includes("slice(-20);\n      const planningInput"),'the private planning history is uncapped again');
-  assert(source.includes('instructions:clip(b.instructions,200)'),'a duty description must not travel in full');
-  assert(source.includes("clip(options.referencesText||'',1200)"));
+  assert(source.includes('planningText('),'规划输入要用人能读的清单，不是 JSON 数据块');
+  assert(!source.includes('"request":content'),'用户请求不该被包成 JSON 字段');
+  assert(!/workspace:dirs\.current/.test(source),'会话本身就有工作目录，不用再塞 workspace');
+  assert(source.includes("clip(options.referencesText||'',1200)"),'用户资料要截断');
   assert(source.includes('budget(room.log.slice(-25)'),'the remaining chat context stays capped');
   const history=fs.readFileSync(path.join(root,'src/history.js'),'utf8');
   assert(history.includes('budget(linesOf(team,kind,ref.id)'),'referenced chats must be capped');

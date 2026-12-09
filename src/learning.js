@@ -137,7 +137,8 @@ class Learning{
     if(job.roomId&&(!room||!room.members.includes(bot.id)))throw Error('原群聊或成员已变化，无法核对项目。');
     const explicit=bot.workDir||room?.workDir,session=bot.sessionWorkspaces?.[require('./bot-chats').keyOfJob(job,bot)];
     const workspace=await this.team.pi.workspace.get();
-    const ownerFolder=explicit||workspace?.path||session;
+    // 会话实际工作的目录优先：会话目录由 PI-Bot 自己决定，不看用户当前打开了什么。
+    const ownerFolder=explicit||session||workspace?.path;
     if(!ownerFolder||await fs.realpath(ownerFolder)!==proposal.folder)throw Error('Bot 的项目目录已变化，未写入旧目录。');
     // A session remapped to a different folder also invalidates its old proposal.
     if(session&&await fs.realpath(session)!==proposal.folder)throw Error('Bot 的项目目录已变化，未写入旧目录。');

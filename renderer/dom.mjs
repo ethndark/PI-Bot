@@ -2,6 +2,8 @@ import {icons} from './upstream/icons-static.mjs';
 // Additional original menu icons from the pinned upstream icons.mjs source.
 const lineIcon=paths=>({tag:'svg',props:{width:20,height:20,viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},children:paths.map(d=>({tag:'path',props:{d}}))});
 const menuIcons={
+  // 实心三点：描边版 DotsIcon 是三段 h.01，在 16px、1.25 描边下只有约 1 像素，按钮看起来是空的。
+  MoreDotsIcon:{tag:'svg',props:{width:20,height:20,viewBox:'0 0 20 20',fill:'currentColor','aria-hidden':true},children:[{tag:'circle',props:{cx:5,cy:10,r:1.7}},{tag:'circle',props:{cx:10,cy:10,r:1.7}},{tag:'circle',props:{cx:15,cy:10,r:1.7}}]},
   QuoteIcon:lineIcon(['M4 10h4v6H2v-5c0-4 2-6 6-7v3c-2 .5-3.3 1.5-4 3Z','M14 10h4v6h-6v-5c0-4 2-6 6-7v3c-2 .5-3.3 1.5-4 3Z']),
   SkillIcon:lineIcon(['M11.5 2 4 11h5l-.5 7L16 9h-5z']),
   TranscriptIcon:lineIcon(['M4 3h12v14H4Z','M7 7h6M7 10h6M7 13h4']),

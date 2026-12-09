@@ -1,22 +1,71 @@
 // Cover the host titlebar with our own surface, retaining its real window
 // controls above the plugin layer. No host program files or button handlers change.
-export function attachWindowChrome(root) {
+export function attachWindowChrome(root,{log=()=>{}}={}) {
   root.dataset.piBotSurface='inactive';
   const style=document.createElement('style');style.dataset.piBotWindowChrome='';document.head.append(style);
   const app=root.shadowRoot.querySelector('.pi-bot-app');
+  // 头部里的按钮会随时出现或消失（例如私聊的会话入口）。拖拽区必须跟着重算：
+  // 否则新出现的按钮会被拖拽层盖住点不到，隐藏后的按钮会留下一个看不见却能点的空洞。
+  const header=app.querySelector('.conversation-header');
+  const headerMutations=new MutationObserver(schedule);
+  headerMutations.observe(header,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style','aria-expanded']});
+  const actionsResize=new ResizeObserver(schedule);
+  actionsResize.observe(app.querySelector('.pi-header-actions'));
+  // 诊断：顶栏区域的按下事件落在谁身上。落在拖拽层上，就说明按钮被盖住了。
+  const pressed=event=>{
+    const node=event.composedPath().find(part=>part instanceof Element);
+    if(!node)return;
+    const box=header.getBoundingClientRect();
+    if(event.clientY<box.top-4||event.clientY>box.bottom+4)return;
+    const segment=node.closest('[data-pi-bot-window-drag-segment]');
+    const button=node.closest('button');
+    const actions=node.closest('.pi-header-actions');
+    log('顶栏按下 → '+(segment?'拖拽层':actions?'顶栏按钮 '+(button?.className||'非按钮'):(button?.className||node.tagName)),true);
+  };
+  document.addEventListener('pointerdown',pressed,true);
   // Electron's draggable region lives outside the clipped Shadow DOM surface.
+  // 宿主窗口的标题栏拖拽带铺在 light DOM 里，我们的界面却在影子 DOM 里：
+  // 影子 DOM 上的 no-drag 标记对原生命中不生效，顶栏按钮会被拖拽带吃掉。
+  // 按宿主的做法，在 light DOM 铺 no-drag 覆盖层，宿主会把它从拖拽区里扣掉。
+  const covers=[['actions','.pi-header-actions'],['title','#title']].map(([name,selector])=>{const node=document.createElement('div');node.dataset.piBotWindowNoDrag='';node.setAttribute('aria-hidden','true');node.style.cssText='position:fixed;display:none;pointer-events:none;background:transparent;-webkit-app-region:no-drag;app-region:no-drag;';root.parentElement.append(node);return {name,selector,node};});
+  const syncCovers=()=>{for(const cover of covers){const target=app.querySelector(cover.selector);if(!target){cover.node.style.display='none';continue;}const box=target.getBoundingClientRect();if(box.width<=0||box.height<=0){cover.node.style.display='none';continue;}Object.assign(cover.node.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',display:'block'});}};
   const drag=document.createElement('div');drag.dataset.piBotWindowDrag='';drag.setAttribute('aria-hidden','true');
   drag.style.cssText='position:fixed;display:none;pointer-events:none;user-select:none;';root.parentElement.append(drag);
+  // 之前几次挂载可能留下旧的拖拽层：它们按旧布局留洞口，会盖住顶栏按钮，点击被系统层吃掉。
+  const dropStale=()=>{let removed=0;for(const stale of document.querySelectorAll('[data-pi-bot-window-drag]'))if(stale!==drag){stale.remove();removed++;}return removed;};
+  log('窗口层挂载：清掉残留拖拽层 '+dropStale()+' 个',true);
+  // 诊断探针：不依赖点击，每 5 秒看一次按钮区中心点上最上层是谁，只在变化时记一条。
+  let probeKey='',dragDisabled=false;
+  const describe=node=>!node?'无':node.dataset?.piBotWindowDragSegment!==undefined?'拖拽段':node.dataset?.piBotWindowDrag?'拖拽层':(typeof node.className==='string'&&node.className)||node.tagName;
+  const probe=()=>{
+    if(stopped)return;
+    const actions=app.querySelector('.pi-header-actions');if(!actions)return;
+    const box=actions.getBoundingClientRect();if(box.width<=0||box.height<=0)return;
+    const x=Math.round(box.left+box.width/2),y=Math.round(box.top+box.height/2);
+    const stack=document.elementsFromPoint(x,y).slice(0,4).map(describe);
+    const inside=root.shadowRoot.elementFromPoint(x,y);
+    const layers=document.querySelectorAll('[data-pi-bot-window-drag]').length;
+    const key=stack.join('>')+'|'+(inside?.className||inside?.tagName||'无')+'|'+layers;
+    if(key===probeKey)return;probeKey=key;
+    log('按钮区探针：外层 '+stack.join('>')+'；内层 '+(inside?.className||inside?.tagName||'无')+'；拖拽层 '+layers+' 个',true);
+    // 兜底：按钮区被拖拽段盖住就整体停用拖拽，并清掉别的挂载留下的拖拽层。
+    if(stack.includes('拖拽段')){dropStale();if(!dragDisabled){dragDisabled=true;log('探针发现按钮区被拖拽段覆盖：已停用拖拽',true);}drag.style.display='none';}
+  };
+  const probeTimer=setInterval(probe,5000);
   let stopped=false,frame=0,controls,segmentsKey='';
   const resize=new ResizeObserver(schedule);
   resize.observe(root);
   function update(){
     frame=0;if(stopped)return;
+    dropStale();
     const next=document.querySelector('.app-shell > .window-controls');
     if(next!==controls){resize.disconnect();resize.observe(root);resize.observe(app.querySelector('.conversation-header'));controls=next;if(controls)resize.observe(controls);}
     const rect=controls?.getBoundingClientRect();
     const rootRect=root.getBoundingClientRect(),width=rect?.width>0?Math.max(0,Math.ceil(rootRect.right-rect.left)):0;
-    const conversation=app.querySelector('.conversation').getBoundingClientRect(),start=Math.max(rootRect.left,conversation.left),end=Math.min(rootRect.right,rect?.left||rootRect.right);
+    const conversation=app.querySelector('.conversation').getBoundingClientRect(),start=Math.max(rootRect.left,conversation.left);
+    // 顶栏按钮区整体排除在拖拽区之外：洞口算错或过期时，按钮也不会被拖拽层盖住。
+    const actionsBox=app.querySelector('.pi-header-actions')?.getBoundingClientRect();
+    const end=Math.min(rootRect.right,rect?.left||rootRect.right,actionsBox&&actionsBox.width>0?actionsBox.left-6:Infinity);
     const header=app.querySelector('.conversation-header'),headerRect=header.getBoundingClientRect(),height=headerRect.height||60,dragWidth=Math.max(0,end-start);
     Object.assign(drag.style,{left:start+'px',top:rootRect.top+'px',width:dragWidth+'px',height:height+'px',display:root.dataset.piBotSurface==='active'&&end>start?'block':'none'});
     // Electron consumes native rectangular drag regions. Build separate real
@@ -29,8 +78,15 @@ export function attachWindowChrome(root) {
     }
     holes.sort((a,b)=>a[0]-b[0]);const segments=[];let cursor=0;
     for(const [l,r] of holes){if(l>cursor)segments.push([cursor,l-cursor]);cursor=Math.max(cursor,r);}if(cursor<dragWidth)segments.push([cursor,dragWidth-cursor]);
+    // 兜底：拖拽区一旦盖住顶栏按钮区，就整体停用拖拽——宁可不能拖窗口，也不能点不动按钮。
+    const actionsLeft=actionsBox&&actionsBox.width>0?actionsBox.left:Infinity,actionsRight=actionsBox&&actionsBox.width>0?actionsBox.right:-Infinity;
+    const overlaps=segments.some(([left,width])=>start+left<actionsRight&&start+left+width>actionsLeft);
+    if(overlaps&&!dragDisabled){dragDisabled=true;log('拖拽区盖住按钮区：已停用拖拽',true);}
+    else if(!overlaps&&dragDisabled){dragDisabled=false;log('拖拽区不再覆盖按钮区：已恢复',true);}
+    drag.style.display=root.dataset.piBotSurface==='active'&&end>start&&!dragDisabled?'block':'none';
+    syncCovers();
     const nextSegments=JSON.stringify(segments);
-    if(segmentsKey!==nextSegments){segmentsKey=nextSegments;drag.replaceChildren(...segments.map(([left,width])=>{const node=document.createElement('div');node.dataset.piBotWindowDragSegment='';node.style.cssText=`position:absolute;top:0;bottom:0;left:${left}px;width:${width}px;pointer-events:auto;-webkit-app-region:drag;app-region:drag;`;return node;}));}
+    if(segmentsKey!==nextSegments){segmentsKey=nextSegments;drag.replaceChildren(...segments.map(([left,width])=>{const node=document.createElement('div');node.dataset.piBotWindowDragSegment='';node.style.cssText=`position:absolute;top:0;bottom:0;left:${left}px;width:${width}px;pointer-events:auto;-webkit-app-region:drag;app-region:drag;`;return node;}));log('拖拽区重算：宽 '+Math.round(dragWidth)+'，段 '+segments.length+'，洞口 '+holes.length+'，按钮区左缘 '+Math.round(actionsBox?.left||0)+'，拖拽层 '+document.querySelectorAll('[data-pi-bot-window-drag]').length+' 个');}
     const headerInset=Math.max(0,Math.ceil(headerRect.right-(rect?.left||rootRect.right)))+'px';
     if(app.style.getPropertyValue('--pi-header-controls-inset')!==headerInset)app.style.setProperty('--pi-header-controls-inset',headerInset);
     if(app.style.getPropertyValue('--pi-window-controls-width')!==width+'px')app.style.setProperty('--pi-window-controls-width',width+'px');
@@ -63,6 +119,6 @@ export function attachWindowChrome(root) {
   return {
     update,
     setActive(value){root.dataset.piBotSurface=value?'active':'inactive';schedule();},
-    close(){stopped=true;cancelAnimationFrame(frame);observer.disconnect();appearance.disconnect();resize.disconnect();window.removeEventListener('resize',schedule);style.remove();drag.remove();delete root.dataset.piBotSurface;},
+    close(){stopped=true;clearInterval(probeTimer);cancelAnimationFrame(frame);observer.disconnect();appearance.disconnect();headerMutations.disconnect();actionsResize.disconnect();document.removeEventListener('pointerdown',pressed,true);resize.disconnect();window.removeEventListener('resize',schedule);style.remove();for(const node of document.querySelectorAll('[data-pi-bot-window-drag],[data-pi-bot-window-no-drag]'))node.remove();delete root.dataset.piBotSurface;},
   };
 }

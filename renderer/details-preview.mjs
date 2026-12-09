@@ -34,7 +34,7 @@ export function createDetailsPreview({app,body,tabs,getState,getSelection,call,p
   }
   function folderMenu(trigger,item){
     const target=showMenu(trigger,'工作文件夹');if(!target)return;
-    choice(target,'当前 PI 工作区',!item.workDir,()=>patch(item.id,{workDir:''}));
+    choice(target,'PI-Bot 会话目录',!item.workDir,()=>patch(item.id,{workDir:''}),workspaces?.botWorkspace||'');
     const paths=[...new Set([item.workDir,workspaces?.current,...(workspaces?.projects||[]).map(p=>p.path)].filter(Boolean))];
     for(const path of paths)choice(target,folderName(path),item.workDir===path,()=>patch(item.id,{workDir:path}),path);
     target.append(button('输入路径…','',()=>{target.replaceChildren();const entry=el('input','','bt-folder-input'),use=button('使用此文件夹','',()=>{const value=entry.value.trim();if(value){close();return patch(item.id,{workDir:value});}});entry.value=item.workDir||'';entry.setAttribute('aria-label','完整文件夹路径');entry.placeholder='完整文件夹路径';entry.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();use.click();}};target.append(entry,use);entry.focus();}));
@@ -64,7 +64,7 @@ export function createDetailsPreview({app,body,tabs,getState,getSelection,call,p
       const skills=row('SkillIcon','技能',item.capabilities?.length?item.capabilities.length+' 项':'无',()=>openSkills(item));
       const sessionCount=Object.keys(item.sessions||{}).length;
       const sessions=row('TranscriptIcon','会话与上下文',sessionCount?sessionCount+' 个会话':'还没有会话',()=>openSessions(item));
-      let folder;folder=row('FolderIcon','工作文件夹',item.workDir?folderName(item.workDir):'当前 PI 工作区',()=>folderMenu(folder,item));folder.setAttribute('aria-label','选择机器人工作文件夹');folder.setAttribute('aria-haspopup','menu');folder.setAttribute('aria-expanded','false');folder.title=item.workDir||workspaces?.current||'跟随 PI 当前工作区';
+      let folder;folder=row('FolderIcon','工作文件夹',item.workDir?folderName(item.workDir):'PI-Bot 会话目录',()=>folderMenu(folder,item));folder.setAttribute('aria-label','选择机器人工作文件夹');folder.setAttribute('aria-haspopup','menu');folder.setAttribute('aria-expanded','false');folder.title=item.workDir||workspaces?.botWorkspace||'PI-Bot 会话目录';
       body.append(section('',memory,skills,sessions,folder));return;
     }
     const model=models?.find(m=>m.key===item.modelKey)||(item.modelKey?null:models?.find(m=>m.isDefault)||models?.[0]);

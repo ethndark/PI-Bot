@@ -49,6 +49,9 @@ test('the header keeps the manual session controls and no automatic policy',()=>
   assert(!header.includes('自动策略')&&!markup.includes('自动策略'),'no leftover promise of an automatic policy');
   assert(app.includes('createHeaderActions')&&app.includes('headerActions.sync()'),'the header tools are mounted and refreshed with the state');
   assert(entry.includes('pi-bot:chrome-update'),'the window chrome re-cuts its drag holes around the new buttons');
+  assert(header.includes("icon('MoreDotsIcon')"),'the more button must show a visible glyph');
+  const dom=fs.readFileSync(path.join(root,'renderer/dom.mjs'),'utf8');
+  assert(dom.includes('MoreDotsIcon')&&dom.includes('cx:5,cy:10,r:1.7'),'the dots glyph must be solid circles, not 1px strokes');
   assert(header.includes('MIN_INTERVAL'),'the readout refetch is throttled so it cannot lengthen the renderer call queue');
   assert(header.includes('requestAnimationFrame'),'the drag-hole recalculation is deferred instead of forcing layout on every update');
 });

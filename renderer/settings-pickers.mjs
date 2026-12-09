@@ -23,16 +23,19 @@ export function createSettingsPickers({app,$,workspaces}){
   model.addEventListener('change',updateModel);thinking.addEventListener('change',updateModel);
   const folderButtons=new Map();
   const folderName=value=>String(value).replace(/[\\/]+$/,'').split(/[\\/]/).pop()||value;
+  // 留空不再是"跟随 PI 当前工作区"：会话默认落在 PI-Bot 自己的会话目录，
+  // 否则用户随手打开的仓库的指令与技能会进提示词。
+  const emptyLabel=kind=>kind==='bot'?'PI-Bot 会话目录':'成员各自目录，否则 PI-Bot 会话目录';
   for(const kind of ['bot','room']){
-    const field=$(kind+'-work-dir'),button=triggerButton(kind==='bot'?'选择机器人工作文件夹':'选择群聊工作文件夹');field.after(button);field.hidden=true;field.closest('label').classList.remove('bt-bs-stack');folderButtons.set(kind,{field,button});
-    button.onclick=async()=>{if(openMenu&&trigger===button){close();return;}const menu=show(button,'工作文件夹');choice(menu,'当前 PI 工作区',!field.value,()=>choose(''));
+    const field=$(kind+'-work-dir'),button=triggerButton(kind==='bot'?'选择机器人工作文件夹':'选择群聊工作文件夹');field.after(button);field.hidden=true;field.closest('label').classList.remove('bt-bs-stack');folderButtons.set(kind,{field,button,kind});
+    button.onclick=async()=>{if(openMenu&&trigger===button){close();return;}const menu=show(button,'工作文件夹');choice(menu,emptyLabel(kind),!field.value,()=>choose(''));
       const type=el('button','输入路径…');type.type='button';type.onclick=()=>{menu.replaceChildren();const back=el('button','‹ 返回'),entry=el('input','','bt-folder-input'),use=el('button','使用此文件夹');back.type=use.type='button';entry.value=field.value;entry.setAttribute('aria-label','完整文件夹路径');entry.placeholder='完整文件夹路径';back.onclick=()=>{close();button.click();};use.onclick=()=>{if(entry.value.trim())choose(entry.value.trim());};entry.onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();use.click();}};menu.append(back,entry,use);entry.focus();};
       menu.append(type);
       function choose(value){close();field.value=value;field.dispatchEvent(new Event('blur'));updateFolders();}
       try{const view=await workspaces();if(menu!==openMenu)return;const paths=[...new Set([field.value,view.current,...(view.projects||[]).map(p=>p.path)].filter(Boolean))];if(paths.length){const group=el('div','文件夹','bt-model-group');type.before(group);for(const value of paths){const holder=el('div');choice(holder,folderName(value),field.value===value,()=>choose(value),value);type.before(...holder.children);}}}catch{}
     };
   }
-  function updateFolders(){for(const {field,button} of folderButtons.values()){text(button,field.value?folderName(field.value):'当前 PI 工作区',field.value||'');button.title=field.value||'使用当前 PI 工作区';}}
+  function updateFolders(){for(const {field,button,kind} of folderButtons.values()){text(button,field.value?folderName(field.value):emptyLabel(kind),field.value||'');button.title=field.value||emptyLabel(kind);}}
   const outside=event=>{const nodes=event.composedPath();if(openMenu&&!nodes.includes(openMenu)&&!nodes.includes(trigger))close();};
   const escape=event=>{if(event.key==='Escape'&&openMenu){event.preventDefault();event.stopPropagation();const prior=trigger;close();prior?.focus();}};
   const scroll=event=>{if(openMenu&&!event.composedPath().includes(openMenu))close();};

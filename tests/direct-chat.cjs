@@ -43,6 +43,9 @@ test('a Bot outside the room cannot be opened as a direct chat',async()=>{
 
 test('the scoped session key is a real host session key',async()=>{
   const team=fixture();
+  // 测试不碰用户家目录：PI-Bot 的会话目录指向临时目录。
+  const realWorkspace=process.env.PI_BOT_WORKSPACE_DIR;
+  process.env.PI_BOT_WORKSPACE_DIR=require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'pi-direct-'));
   const target=team.bot('b1');target.id='cb9c7993-2795-49bb-b320-b5e85d13d145';
   team.modesDir=path.join(__dirname,'modes-direct');
   team.pi={workspace:{get:async()=>({path:'D:/x'})},models:{list:async()=>[{key:'k',providerId:'p',modelId:'m',isDefault:true}]}};
@@ -56,6 +59,8 @@ test('the scoped session key is a real host session key',async()=>{
   assert.equal(id,'s-direct');
   assert.equal(target.sessions['direct:r1'],'s-direct');
   assert.equal(target.sessions.private,undefined,'the global private session is not reused');
+  require('node:fs').rmSync(process.env.PI_BOT_WORKSPACE_DIR,{recursive:true,force:true});
+  if(realWorkspace===undefined)delete process.env.PI_BOT_WORKSPACE_DIR;else process.env.PI_BOT_WORKSPACE_DIR=realWorkspace;
 });
 
 test('every in-group entry point opens the scoped chat',()=>{

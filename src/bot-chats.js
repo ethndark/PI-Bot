@@ -23,6 +23,10 @@ function switchChat(bot, chatId) {
   linesOfChat(bot, chatId);
   bot.activeChatId = chatId;
 }
+// 会话创建时间：让列表里的会话能互相区分（两个空会话不能都叫“新会话”）。
+const createdAt=(bot,chatId)=>bot?.chatCreatedAt?.[chatId]||null;
+const markCreated=(bot,chatId,at)=>{bot.chatCreatedAt??={};bot.chatCreatedAt[chatId]=at||new Date().toISOString();};
+const forgetCreated=(bot,chatId)=>{if(bot?.chatCreatedAt)delete bot.chatCreatedAt[chatId];};
 // 任务属于哪个私聊会话：老任务没有 chatId，一律算默认会话。
 const chatIdOfJob = job => job?.chatId || (job?.roomId || job?.directRoomId ? null : DEFAULT_CHAT);
 const keyOfJob = (job, bot) => (job?.directRoomId ? 'direct:' + job.directRoomId : job?.roomId ? job.roomId : privateKey(job?.chatId || (bot ? activeChatId(bot) : DEFAULT_CHAT)));
@@ -32,4 +36,4 @@ function migrate(bot) {
   for (const lines of [bot.chat || [], ...Object.values(bot.privateChats)]) for (const line of lines) line.id ??= randomUUID();
   for (const lines of Object.values(bot.directChats || {})) for (const line of lines) line.id ??= randomUUID();
 }
-module.exports = { PRIVATE, DEFAULT_CHAT, DEFAULT_KEY, privateKey, isPrivateKey, chatIdOf, activeChatId, readLines, activeLines, readActiveLines, linesOfChat, allLines, chatIds, activeKey, switchChat, chatIdOfJob, keyOfJob, migrate };
+module.exports = { PRIVATE, DEFAULT_CHAT, DEFAULT_KEY, privateKey, isPrivateKey, chatIdOf, activeChatId, readLines, activeLines, readActiveLines, linesOfChat, allLines, chatIds, activeKey, switchChat, chatIdOfJob, keyOfJob, migrate, createdAt, markCreated, forgetCreated };

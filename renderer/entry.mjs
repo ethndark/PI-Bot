@@ -5,6 +5,7 @@ import {characterMarkup,MAIN_LOOK,shapeOf,MASK_ID,nextMarkSerial} from './upstre
 import {RETURN_CSS} from './upstream/return-style.mjs';
 import {mountSidebarEntry} from './sidebar-entry.mjs';
 import {attachWindowChrome} from './window-chrome.mjs';
+import {createUiLog} from './ui-log.mjs';
 import {attachWorkspaceSidebar} from './workspace-sidebar.mjs';
 let layer,dispose,mode=false,alive=false,root,checkTimer;
 let dock,chrome,workspace,showBot=()=>{};
@@ -20,7 +21,7 @@ export async function onLoad(pi){
   showBot=()=>setMode(true);
   const dispatch=(action,payload)=>pi.dispatch(action,payload);
   const client=createClient(dispatch);dispose=await mount(root,client,()=>setMode(false),true);
-  chrome=attachWindowChrome(root);
+  chrome=attachWindowChrome(root,{log:createUiLog(client)});
   // Header controls are absolutely positioned, so no resize or body mutation announces them.
   root.addEventListener('pi-bot:chrome-update',()=>chrome?.update());
   workspace=attachWorkspaceSidebar(root,{prepare:async()=>{const sessionId=dispose.workspaceSession?.();if(!sessionId)throw Error('请先向 Bot 发送一次消息，再打开工作区。');await client('team.session.open',{sessionId});},onError:message=>root.dispatchEvent(new CustomEvent('pi-bot:notice',{detail:message}))});
